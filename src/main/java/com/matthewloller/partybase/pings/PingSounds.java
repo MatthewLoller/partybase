@@ -98,6 +98,8 @@ class PingSounds
 				return new double[][] {note(523, 784, 140, 0.9), note(880, 880, 130, 0.9)};
 			case PRAY_MAGIC: // high sparkle
 				return new double[][] {note(1319, 1319, 60, 0.8), note(1976, 1976, 150, 0.85)};
+			case QUESTION: // rising "huh?"
+				return new double[][] {note(587, 587, 90, 0.85), note(698, 880, 170, 0.85)};
 			case DANGER: // falling alarm interval
 			default:
 				return new double[][] {note(988, 988, 120, 1.0), note(699, 699, 180, 1.0)};

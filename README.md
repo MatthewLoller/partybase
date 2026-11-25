@@ -86,9 +86,9 @@ The Visual Metronome plugin is built in: a box, tile, number or mouse-following 
 
 League of Legends style pings for the party (from Better Pings).
 
-- **Pinging:** hold **Alt** (setting: Ping hotkey) and click a tile to open the ping wheel. Drag to **Danger** (top, yellow), **Pray melee** (right, red), **Pray magic** (bottom, blue) or **Pray ranged** (left, green) and let go. A quick Alt+click without dragging sends the Quick ping (Danger by default). With **Hotkey-only wheel** on, holding Alt alone opens the wheel under the mouse.
+- **Pinging:** hold **Alt** (setting: Ping hotkey) and click a tile to open the ping wheel. The wheel has five slices, clockwise from the top: **Danger** (yellow), **Pray melee** (red), **Pray magic** (blue), **Pray ranged** (green) and **Question** ("?", grey). Drag onto one and let go. A quick Alt+click without dragging sends the Quick ping (Danger by default). With **Hotkey-only wheel** on, holding Alt alone opens the wheel under the mouse.
 - **What everyone sees:** an icon on the tile, a minimap blip, a chat line and a sound. Each can be turned off under Pings: Alerts.
-- **Servers:** pings go through Partybase's party connection, so they work on RuneLite's party server and on a custom server. The optional "vanilla fallback" also sends RuneLite's own tile ping, on RuneLite's party only.
+- **Servers:** pings go through Partybase's party connection, so they work on RuneLite's party server and on a custom server. Question is a Partybase addition; party members on the original Better Pings skip it. The optional "vanilla fallback" also sends RuneLite's own tile ping, on RuneLite's party only.
 - **Instances:** a ping marks the exact tile, so it lines up for party members in the same instance.
 
 ## Party leader and marked targets

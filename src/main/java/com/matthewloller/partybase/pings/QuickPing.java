@@ -39,6 +39,7 @@ public enum QuickPing
 	PRAY_MELEE(PingType.PRAY_MELEE),
 	PRAY_MAGIC(PingType.PRAY_MAGIC),
 	PRAY_RANGED(PingType.PRAY_RANGED),
+	QUESTION(PingType.QUESTION),
 	NONE(null);
 
 	private final PingType pingType;

@@ -41,7 +41,9 @@ public enum PingType
 	DANGER("Danger", "Danger!", new Color(0xFD, 0xD8, 0x35)),
 	PRAY_MELEE("Pray melee", "Pray melee!", new Color(0xE5, 0x39, 0x35)),
 	PRAY_MAGIC("Pray magic", "Pray magic!", new Color(0x1E, 0x88, 0xE5)),
-	PRAY_RANGED("Pray ranged", "Pray ranged!", new Color(0x43, 0xA0, 0x47));
+	PRAY_RANGED("Pray ranged", "Pray ranged!", new Color(0x43, 0xA0, 0x47)),
+	// added by Partybase; older clients read it as an unknown type and skip it
+	QUESTION("Question", "?", new Color(0x90, 0xA4, 0xAE));
 
 	private final String label;
 	private final String chatText;

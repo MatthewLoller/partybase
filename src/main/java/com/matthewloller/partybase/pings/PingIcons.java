@@ -151,6 +151,9 @@ class PingIcons
 			case PRAY_RANGED:
 				drawArrow(g, s);
 				break;
+			case QUESTION:
+				drawGlyph(g, "?", s);
+				break;
 		}
 
 		g.dispose();
