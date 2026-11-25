@@ -56,15 +56,47 @@ class MarkedTarget
 		}
 	}
 
+	/** Most marked NPCs kept for their meters. */
+	static final int MAX_HISTORY = 20;
+
 	/** Copy on write, in marking order; replaced as a whole so readers need no lock. */
 	private volatile Map<String, Mark> marks = Collections.emptyMap();
+	/**
+	 * Every NPC marked in this party, dead ones included, so their DPS meters stay after they die. Only an explicit
+	 * unmark, Clear all, or a party change removes them. Copy on write, like marks.
+	 */
+	private volatile Map<String, Mark> history = Collections.emptyMap();
 
 	/** Marks the NPC, or changes its icon when it is marked already. */
 	void set(String key, int npcId, String name, TargetIcon icon)
 	{
 		Map<String, Mark> next = new LinkedHashMap<>(marks);
-		next.put(key, new Mark(key, npcId, name == null ? "Target" : name, icon));
+		Mark mark = new Mark(key, npcId, name == null ? "Target" : name, icon);
+		next.put(key, mark);
 		marks = Collections.unmodifiableMap(next);
+		Map<String, Mark> past = new LinkedHashMap<>(history);
+		past.remove(key);
+		past.put(key, mark);
+		while (past.size() > MAX_HISTORY)
+		{
+			past.remove(past.keySet().iterator().next());
+		}
+		history = Collections.unmodifiableMap(past);
+	}
+
+	/** Removes the mark and its meter (an unmark by hand, not a death). */
+	Mark unmark(String key)
+	{
+		Map<String, Mark> past = new LinkedHashMap<>(history);
+		past.remove(key);
+		history = Collections.unmodifiableMap(past);
+		return remove(key);
+	}
+
+	/** Every NPC marked in this party, in marking order, including dead ones. */
+	List<Mark> history()
+	{
+		return new ArrayList<>(history.values());
 	}
 
 	/** @return the removed mark, or null */
@@ -83,6 +115,7 @@ class MarkedTarget
 	void clear()
 	{
 		marks = Collections.emptyMap();
+		history = Collections.emptyMap();
 	}
 
 	boolean isEmpty()

@@ -28,6 +28,7 @@ The party controls are at the top of this tab: start or leave a party, join one 
 
 - **Meter:** the same bar meter as the game-screen overlay, at sidebar width. It shows the overall meter and the boss meter.
 - **Marked targets:** the list of marked monsters with their icons (see below).
+- **Marked target DPS:** a separate meter for every marked monster: its icon and name, how long it has been fought (or "dead" and its kill time), the total, and each player's damage, DPS and share of it. Mark five monsters and you get five meters. DPS for each one runs from its first hit to its death.
 - **Fight controls:** a fight picker (live fight, session total or a saved fight), Boss only, End fight, New session, Clear, and Report buttons.
 - **Fight details:** kills per hour, boss times in raids, defence drains, per-player details (accuracy, biggest hit, healing by source, overhealing, damage taken, breakdown per weapon, spec and spell) and damage per target.
 - **Monster stats:** every monster, raid and Barrows run you killed, with personal bests and stats over all kills.
@@ -97,6 +98,7 @@ League of Legends style pings for the party (from Better Pings).
 - **Handing over:** the leader can right-click another member's banner in Party info and choose **Make party leader**. This only works for members who run Partybase.
 - **Marking:** the leader shift right-clicks a monster and chooses **Mark target**. Clicking it uses the next free icon. Its submenu picks one of eight: Star, Circle, Diamond, Triangle, Moon, Square, Cross or Skull. You can mark several monsters at once. Solo players can mark targets too.
 - **What a mark does:** each marked monster gets an outline in its icon colour and the icon above its head. Every member's Partybase treats it as a boss, so the boss meter follows it. When all marked monsters are dead, the fight ends and the leader sends the boss report.
+- **Per-target meters:** every marked monster gets its own meter in the DPS tab (Marked target DPS). A dead target's meter stays until you unmark it, use Clear all, or a new fight starts without it. Up to 20 marked monsters keep a meter.
 - **Changing marks:** shift right-click a marked monster to change its icon or unmark it. The DPS tab has a remove button per mark and a Clear all button.
 - **When marks go away:** a mark is removed when its monster dies or despawns. All marks are cleared when you leave or switch parties. Members who join later receive the current marks from the leader.
 

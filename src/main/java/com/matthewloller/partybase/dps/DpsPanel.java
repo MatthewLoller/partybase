@@ -38,6 +38,7 @@ import com.matthewloller.partybase.dps.model.FightReport;
 import com.matthewloller.partybase.dps.model.Format;
 import com.matthewloller.partybase.dps.model.KillRates;
 import com.matthewloller.partybase.dps.model.MonsterStats;
+import com.matthewloller.partybase.dps.model.TargetMeters;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -117,11 +118,27 @@ class DpsPanel extends JPanel
 		List<MarkedTarget.Mark> marks = new ArrayList<>();
 		/** You may mark and clear targets (you lead, or you are solo). */
 		boolean canMark;
+		/** A damage meter per marked NPC. */
+		List<TargetMeter> targetMeters = new ArrayList<>();
+	}
+
+	/** A marked NPC's meter with its icon. */
+	static final class TargetMeter
+	{
+		final TargetIcon icon;
+		final TargetMeters.Meter meter;
+
+		TargetMeter(TargetIcon icon, TargetMeters.Meter meter)
+		{
+			this.icon = icon;
+			this.meter = meter;
+		}
 	}
 
 	/** Sections you can show and hide; the name is saved, the flag is the default. */
 	private enum Part
 	{
+		TARGET_METERS(true),
 		PER_HOUR(true),
 		CHESTS(true),
 		RAIDS(true),
@@ -368,11 +385,47 @@ class DpsPanel extends JPanel
 				d.barrowsRunPaused ? Color.YELLOW : GOLD));
 			content.add(run);
 		}
+		addTargetMeters(d.targetMeters);
 		addPerHour(d.killRates);
 		addFight(d);
 		addMonsterStats(d.monsters);
 		content.revalidate();
 		content.repaint();
+	}
+
+	/** One card per marked NPC: its fight time, then each player's damage, DPS and share. */
+	private void addTargetMeters(List<TargetMeter> meters)
+	{
+		if (meters.isEmpty() || !addHeading("Marked target DPS", Part.TARGET_METERS, meters.size()))
+		{
+			return;
+		}
+		for (TargetMeter tm : meters)
+		{
+			TargetMeters.Meter m = tm.meter;
+			JPanel card = section();
+			JLabel title = bold(m.name, tm.icon.getColor());
+			title.setIcon(tm.icon.image(14));
+			title.setIconTextGap(6);
+			JPanel head = new JPanel(new BorderLayout(4, 0));
+			head.setOpaque(false);
+			head.add(title, BorderLayout.CENTER);
+			head.add(small((m.dead ? "dead  " : "") + Format.preciseDuration(m.durationMs),
+				m.dead ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE), BorderLayout.EAST);
+			card.add(head);
+			card.add(line("Total", Format.amount(m.total)));
+			if (m.rows.isEmpty())
+			{
+				card.add(small("No party damage yet", ColorScheme.LIGHT_GRAY_COLOR));
+			}
+			for (TargetMeters.Row r : m.rows)
+			{
+				card.add(line((r.estimate ? "~" : "") + r.name,
+					Format.amount(r.damage) + "  " + Format.dps(r.dps) + "/s  " + Format.percent(r.percent)));
+			}
+			content.add(Box.createVerticalStrut(4));
+			content.add(card);
+		}
 	}
 
 	/** Kills per hour first, so chests and raids are always at the top. */

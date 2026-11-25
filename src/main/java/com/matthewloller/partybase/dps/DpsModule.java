@@ -45,10 +45,12 @@ import com.matthewloller.partybase.dps.model.PlayerKind;
 import com.matthewloller.partybase.dps.model.RaidPoints;
 import com.matthewloller.partybase.dps.model.RaidScaling;
 import com.matthewloller.partybase.dps.model.TargetMatcher;
+import com.matthewloller.partybase.dps.model.TargetMeters;
 import com.matthewloller.partybase.dps.model.WeaponStyles;
 import com.matthewloller.partybase.party.PartyLink;
 import com.matthewloller.partybase.party.events.PartybaseUserPart;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
 import java.util.List;
@@ -691,6 +693,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			hitChanceCache);
 		data.marks = marked.all();
 		data.canMark = party.canMark();
+		data.targetMeters = targetMeters(System.currentTimeMillis());
 		SwingUtilities.invokeLater(() -> p.update(data));
 	}
 
@@ -735,6 +738,26 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			party.unmark(key);
 			updatePanel();
 		});
+	}
+
+	/**
+	 * A meter per marked NPC (dead ones too), from the running fight, or the last one when none is running. NPCs not
+	 * fought in that fight are left out. Client thread.
+	 */
+	private List<DpsPanel.TargetMeter> targetMeters(long now)
+	{
+		Fight running = tracker.getCurrent();
+		Fight fight = running != null ? running : tracker.getDisplayFight();
+		List<DpsPanel.TargetMeter> out = new ArrayList<>();
+		for (MarkedTarget.Mark mark : marked.history())
+		{
+			TargetMeters.Meter meter = TargetMeters.of(fight, mark.key, mark.name, running != null, now);
+			if (meter != null)
+			{
+				out.add(new DpsPanel.TargetMeter(mark.icon, meter));
+			}
+		}
+		return out;
 	}
 
 	/** The current marks; read by the marked target overlay. */

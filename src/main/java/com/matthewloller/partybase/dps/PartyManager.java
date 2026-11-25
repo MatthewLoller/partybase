@@ -295,7 +295,7 @@ class PartyManager
 					}
 					else
 					{
-						marked.remove(m.npcKey);
+						marked.unmark(m.npcKey);
 					}
 				}
 				break;
@@ -670,7 +670,7 @@ class PartyManager
 		}
 		else
 		{
-			marked.remove(npcKey);
+			marked.unmark(npcKey);
 		}
 		if (isLeader())
 		{
