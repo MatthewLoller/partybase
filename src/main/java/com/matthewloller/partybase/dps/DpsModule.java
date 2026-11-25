@@ -53,6 +53,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Future;
@@ -740,22 +741,26 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		});
 	}
 
+	/** Meters kept in the DPS tab. */
+	private static final int TARGET_METERS = 20;
+
 	/**
-	 * A meter per marked NPC (dead ones too), from the running fight, or the last one when none is running. NPCs not
-	 * fought in that fight are left out. Client thread.
+	 * The last 20 meters: one per NPC phase the party hit, the running fight first, then saved fights newest first.
+	 * Marked NPCs carry their icon. Client thread.
 	 */
 	private List<DpsPanel.TargetMeter> targetMeters(long now)
 	{
-		Fight running = tracker.getCurrent();
-		Fight fight = running != null ? running : tracker.getDisplayFight();
-		List<DpsPanel.TargetMeter> out = new ArrayList<>();
+		Map<String, TargetIcon> icons = new HashMap<>();
 		for (MarkedTarget.Mark mark : marked.history())
 		{
-			TargetMeters.Meter meter = TargetMeters.of(fight, mark.key, mark.name, running != null, now);
-			if (meter != null)
-			{
-				out.add(new DpsPanel.TargetMeter(mark.icon, meter));
-			}
+			icons.put(mark.key, mark.icon);
+		}
+		Fight running = tracker.getCurrent();
+		List<DpsPanel.TargetMeter> out = new ArrayList<>();
+		for (TargetMeters.Meter m : TargetMeters.recent(running, tracker.getHistory(), now, TARGET_METERS))
+		{
+			// marks are for live NPCs; an old fight's NPC index may now be another monster
+			out.add(new DpsPanel.TargetMeter(m.live ? icons.get(m.key) : null, m));
 		}
 		return out;
 	}

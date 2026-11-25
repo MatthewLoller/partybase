@@ -71,6 +71,8 @@ public class Fight
 
 	public Map<String, PlayerStats> players = new LinkedHashMap<>();
 	public Map<String, TargetStats> targets = new LinkedHashMap<>();
+	/** Damage per NPC and NPC id (its phase), see PhaseStats. Empty for fights saved before phases existed. */
+	public Map<String, PhaseStats> phases = new LinkedHashMap<>();
 
 	public Fight()
 	{
@@ -407,6 +409,54 @@ public class Fight
 		}
 	}
 
+	/** A hit on an NPC in its current form. */
+	void phaseHit(long now, String key, int npcId, String name, String player, int amount, boolean miss)
+	{
+		if (phases == null)
+		{
+			phases = new LinkedHashMap<>();
+		}
+		phases.computeIfAbsent(PhaseStats.id(key, npcId), k -> new PhaseStats(key, npcId, name))
+		.hit(now, player, amount, miss);
+	}
+
+	/** A guessed hit (player without Partybase): it goes to the NPC's latest phase. */
+	void phaseEstimate(long now, String key, String player, int amount, boolean miss)
+	{
+		PhaseStats p = latestPhase(key);
+		if (p != null)
+		{
+			p.hit(now, player, amount, miss);
+		}
+	}
+
+	void phaseDied(long now, String key)
+	{
+		PhaseStats p = latestPhase(key);
+		if (p != null && !p.died)
+		{
+			p.died = true;
+			p.diedMs = now;
+		}
+	}
+
+	/** The phase of this NPC hit most recently, or null. */
+	PhaseStats latestPhase(String key)
+	{
+		PhaseStats latest = null;
+		if (phases != null)
+		{
+			for (PhaseStats p : phases.values())
+			{
+				if (p.key.equals(key) && (latest == null || p.lastMs >= latest.lastMs))
+				{
+					latest = p;
+				}
+			}
+		}
+		return latest;
+	}
+
 	public Fight copy()
 	{
 		Fight c = new Fight(id, sessionId, startMs);
@@ -435,6 +485,10 @@ public class Fight
 		for (TargetStats t : targets.values())
 		{
 			c.targets.put(t.key, t.copy());
+		}
+		if (phases != null)
+		{
+			phases.forEach((k, v) -> c.phases.put(k, v.copy()));
 		}
 		return c;
 	}

@@ -115,6 +115,7 @@ public class FightTracker
 			if (late != null)
 			{
 				late.player(player, kind).addHit(targetKey, amount, miss, source);
+				late.phaseHit(now, targetKey, npcId, npcName, player, amount, miss);
 				return;
 			}
 		}
@@ -122,6 +123,7 @@ public class FightTracker
 		{
 			f.target(targetKey, npcId, npcName, boss).hitAt(now);
 			f.player(player, kind).addHit(targetKey, amount, miss, source);
+			f.phaseHit(now, targetKey, npcId, npcName, player, amount, miss);
 			f.activity(now);
 		}
 	}
@@ -171,6 +173,7 @@ public class FightTracker
 			if (p.kind == PlayerKind.ESTIMATE)
 			{
 				p.addEstimate(targetKey, amount, miss);
+				f.phaseEstimate(now, targetKey, player, amount, miss);
 			}
 		}
 	}
@@ -235,6 +238,7 @@ public class FightTracker
 			if (bt != null)
 			{
 				bt.diedAt(now);
+				bossPart.phaseDied(now, targetKey);
 				if ((boss || bt.boss) && bt.engaged && allBossesDead(bossPart))
 				{
 					endBossPart(now, "Boss died");
@@ -247,6 +251,7 @@ public class FightTracker
 			return;
 		}
 		t.diedAt(now);
+		current.phaseDied(now, targetKey);
 		if (!(boss || t.boss) || !t.engaged || raid != null)
 		{
 			// a raid fight lasts until the raid is left

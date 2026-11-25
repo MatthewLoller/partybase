@@ -28,7 +28,7 @@ The party controls are at the top of this tab: start or leave a party, join one 
 
 - **Meter:** the same bar meter as the game-screen overlay, at sidebar width. It shows the overall meter and the boss meter.
 - **Marked targets:** the list of marked monsters with their icons (see below).
-- **Marked target DPS:** a separate meter for every marked monster: its icon and name, how long it has been fought (or "dead" and its kill time), the total, and each player's damage, DPS and share of it. Mark five monsters and you get five meters. DPS for each one runs from its first hit to its death.
+- **Target DPS:** the last 20 damage meters, one per monster the party hit, split by phase. A monster that changes form gets a meter per form, numbered in the order you fought them: "Verzik Vitur P1", "P2", "P3". Each line shows the phase's time (or "dead") and the party's DPS on it; click it to open each player's damage, DPS and share. Meters of the running fight start open. Marked monsters show their icon. The list carries on across fights, newest first, and is kept with the saved fights, so it survives a restart.
 - **Fight controls:** a fight picker (live fight, session total or a saved fight), Boss only, End fight, New session, Clear, and Report buttons.
 - **Fight details:** kills per hour, boss times in raids, defence drains, per-player details (accuracy, biggest hit, healing by source, overhealing, damage taken, breakdown per weapon, spec and spell) and damage per target.
 - **Monster stats:** every monster, raid and Barrows run you killed, with personal bests and stats over all kills.
@@ -38,6 +38,7 @@ The party controls are at the top of this tab: start or leave a party, join one 
 - **Each client counts its own hits.** The game only marks your own hitsplats. Each client counts its own damage and healing and sends them to the party once per game tick. Players without Partybase are estimated from their attack animations and marked with `~`.
 - **Overlay:** on the game screen, right-click the meter to switch between damage, DPS, healing and damage taken. The same menu toggles boss only, switches between fight and session, reports to party chat, and resets the session.
 - **Overall meter and boss meter:** the boss meter shows only damage on the boss, over the boss time. While the boss lives it shows your personal best pace. Turn off **Overall meter** to show only the boss meter, on screen and in the sidebar.
+- **Phases:** a phase is one NPC id. Bosses that change form keep their NPC but get a new id per phase (Verzik, Alchemical Hydra, The Nightmare), so each gets its own meter. Bosses that switch style by id (Nylocas Vasilias, Zulrah) get a meter per style instead, with repeat visits added together. Phase DPS runs from its first hit to its death, or to its last hit when it changed form.
 - **Fight timing:** fights use active time, so the clock pauses after 10 seconds without hits. A fight ends when the boss dies or after 5 minutes without hits. Raids and Barrows runs are timed as a whole, and every boss inside them also gets its own fight.
 - **Personal bests:** fastest time and best DPS per boss, raid and Barrows run, kept separately for solo and party kills.
 - **Hit chance:** your chance to hit the monster you attack can be shown at its feet (setting: Hit chance, off by default), clear of the defence tracker above its head. It uses your levels, boosts, prayers, gear, attack style and the monster's defence after specs.
@@ -103,7 +104,7 @@ League of Legends style pings for the party (from Better Pings).
 - **Handing over:** the leader can right-click another member's banner in Party info and choose **Make party leader**. This only works for members who run Partybase.
 - **Marking:** the leader shift right-clicks a monster and chooses **Mark target**. Clicking it uses the next free icon. Its submenu picks one of eight: Star, Circle, Diamond, Triangle, Moon, Square, Cross or Skull. You can mark several monsters at once. Solo players can mark targets too.
 - **What a mark does:** each marked monster gets an outline in its icon colour and the icon above its head. Every member's Partybase treats it as a boss, so the boss meter follows it. When all marked monsters are dead, the fight ends and the leader sends the boss report.
-- **Per-target meters:** every marked monster gets its own meter in the DPS tab (Marked target DPS). A dead target's meter stays until you unmark it, use Clear all, or a new fight starts without it. Up to 20 marked monsters keep a meter.
+- **Per-target meters:** every monster the party hits gets a meter in Target DPS, marked or not; marked ones show their icon there.
 - **Changing marks:** shift right-click a marked monster to change its icon or unmark it. The DPS tab has a remove button per mark and a Clear all button.
 - **When marks go away:** a mark is removed when its monster dies or despawns. All marks are cleared when you leave or switch parties. Members who join later receive the current marks from the leader.
 

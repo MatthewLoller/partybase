@@ -46,8 +46,10 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -118,11 +120,11 @@ class DpsPanel extends JPanel
 		List<MarkedTarget.Mark> marks = new ArrayList<>();
 		/** You may mark and clear targets (you lead, or you are solo). */
 		boolean canMark;
-		/** A damage meter per marked NPC. */
+		/** The last 20 target meters, per NPC phase. */
 		List<TargetMeter> targetMeters = new ArrayList<>();
 	}
 
-	/** A marked NPC's meter with its icon. */
+	/** A target meter, with the icon of its mark (or null). */
 	static final class TargetMeter
 	{
 		final TargetIcon icon;
@@ -180,6 +182,8 @@ class DpsPanel extends JPanel
 	private final Set<Part> toggled = EnumSet.noneOf(Part.class);
 	/** Weapons in the breakdown that show their accuracy (this session only). */
 	private final Set<String> openSources = new HashSet<>();
+	/** Target meters opened or closed by hand, by meter id (this session only). */
+	private final Map<String, Boolean> openMeters = new HashMap<>();
 	/** Monsters in the monster stats that show their card (this session only). */
 	private final Set<String> openMonsters = new HashSet<>();
 
@@ -393,39 +397,53 @@ class DpsPanel extends JPanel
 		content.repaint();
 	}
 
-	/** One card per marked NPC: its fight time, then each player's damage, DPS and share. */
+	/**
+	 * The last 20 target meters, one line each (name and phase, time, party DPS); click a line to open its player
+	 * breakdown. Meters of the running fight start open.
+	 */
 	private void addTargetMeters(List<TargetMeter> meters)
 	{
-		if (meters.isEmpty() || !addHeading("Marked target DPS", Part.TARGET_METERS, meters.size()))
+		if (meters.isEmpty() || !addHeading("Target DPS", Part.TARGET_METERS, meters.size()))
 		{
 			return;
 		}
+		JPanel list = section();
 		for (TargetMeter tm : meters)
 		{
 			TargetMeters.Meter m = tm.meter;
-			JPanel card = section();
-			JLabel title = bold(m.name, tm.icon.getColor());
-			title.setIcon(tm.icon.image(14));
-			title.setIconTextGap(6);
+			boolean open = openMeters.containsKey(m.id) ? openMeters.get(m.id) : m.live;
+			JLabel title = bold((open ? "- " : "+ ") + m.title, tm.icon != null ? tm.icon.getColor() : Color.WHITE);
+			if (tm.icon != null)
+			{
+				title.setIcon(tm.icon.image(12));
+				title.setIconTextGap(4);
+			}
+			String summary = (m.dead ? "dead " : "") + Format.preciseDuration(m.durationMs) + "  "
+				+ Format.dps(m.totalDps()) + "/s";
 			JPanel head = new JPanel(new BorderLayout(4, 0));
 			head.setOpaque(false);
 			head.add(title, BorderLayout.CENTER);
-			head.add(small((m.dead ? "dead  " : "") + Format.preciseDuration(m.durationMs),
-				m.dead ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE), BorderLayout.EAST);
-			card.add(head);
-			card.add(line("Total", Format.amount(m.total)));
-			if (m.rows.isEmpty())
+			head.add(small(summary, m.live ? Color.WHITE : ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.EAST);
+			head.setToolTipText("Click to " + (open ? "close" : "open") + " " + m.title + ": " + Format.amount(m.total)
+				+ " damage");
+			PanelWidgets.clickable(head, () ->
 			{
-				card.add(small("No party damage yet", ColorScheme.LIGHT_GRAY_COLOR));
-			}
-			for (TargetMeters.Row r : m.rows)
+				openMeters.put(m.id, !open);
+				plugin.requestPanelUpdate();
+			});
+			list.add(head);
+			if (open)
 			{
-				card.add(line((r.estimate ? "~" : "") + r.name,
-					Format.amount(r.damage) + "  " + Format.dps(r.dps) + "/s  " + Format.percent(r.percent)));
+				for (TargetMeters.Row r : m.rows)
+				{
+					list.add(line("  " + (r.estimate ? "~" : "") + r.name,
+						Format.amount(r.damage) + "  " + Format.dps(r.dps) + "/s  " + Format.percent(r.percent)));
+				}
+				list.add(Box.createVerticalStrut(4));
 			}
-			content.add(Box.createVerticalStrut(4));
-			content.add(card);
 		}
+		content.add(Box.createVerticalStrut(4));
+		content.add(list);
 	}
 
 	/** Kills per hour first, so chests and raids are always at the top. */

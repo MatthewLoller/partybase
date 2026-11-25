@@ -25,62 +25,107 @@
 package com.matthewloller.partybase.dps.model;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import org.junit.Test;
 
 public class TargetMetersTest
 {
-	private static Fight fightWithTwoGoblins()
+	private static final String VERZIK = "302:7";
+
+	/** Verzik: three forms (ids) on one NPC index, killed in P3. */
+	private static Fight verzik()
 	{
-		Fight f = new Fight();
-		TargetStats a = new TargetStats("302:1", 3029, "Goblin", true);
-		a.hitAt(1_000);
-		a.hitAt(11_000);
-		TargetStats b = new TargetStats("302:2", 3029, "Goblin", true);
-		b.hitAt(5_000);
-		b.diedAt(7_000);
-		f.targets.put(a.key, a);
-		f.targets.put(b.key, b);
-		PlayerStats alice = new PlayerStats("Alice", PlayerKind.LOCAL);
-		alice.addHit("302:1", 30, false);
-		alice.addHit("302:2", 20, false);
-		PlayerStats bob = new PlayerStats("Bob", PlayerKind.PARTY);
-		bob.addHit("302:1", 70, false);
-		f.players.put(alice.name, alice);
-		f.players.put(bob.name, bob);
+		Fight f = new Fight("f1", "s", 0);
+		f.player("Alice", PlayerKind.LOCAL);
+		f.player("Bob", PlayerKind.PARTY);
+		f.phaseHit(1_000, VERZIK, 8370, "Verzik Vitur", "Alice", 100, false);
+		f.phaseHit(11_000, VERZIK, 8370, "Verzik Vitur", "Bob", 300, false);
+		f.phaseHit(20_000, VERZIK, 8372, "Verzik Vitur", "Alice", 50, false);
+		f.phaseHit(30_000, VERZIK, 8372, "Verzik Vitur", "Alice", 50, false);
+		f.phaseHit(40_000, VERZIK, 8374, "Verzik Vitur", "Bob", 90, false);
+		f.phaseDied(43_000, VERZIK);
 		return f;
 	}
 
 	@Test
-	public void eachNpcGetsItsOwnMeter()
+	public void eachPhaseIsItsOwnMeterNewestFirst()
 	{
-		Fight f = fightWithTwoGoblins();
-		TargetMeters.Meter first = TargetMeters.of(f, "302:1", "x", false, 20_000);
-		assertEquals(100, first.total);
-		assertEquals("Bob", first.rows.get(0).name);
-		assertEquals(70, first.rows.get(0).damage);
-		assertEquals(70.0, first.rows.get(0).percent, 0.01);
-		assertEquals("over its 10 s of fighting", 7.0, first.rows.get(0).dps, 0.01);
+		List<TargetMeters.Meter> meters = TargetMeters.ofFight(verzik(), false, 50_000);
+		assertEquals(3, meters.size());
+		assertEquals("Verzik Vitur P3", meters.get(0).title);
+		assertEquals("Verzik Vitur P2", meters.get(1).title);
+		assertEquals("Verzik Vitur P1", meters.get(2).title);
 
-		TargetMeters.Meter second = TargetMeters.of(f, "302:2", "x", false, 20_000);
-		assertTrue(second.dead);
-		assertEquals("only Alice hit it", 1, second.rows.size());
-		assertEquals("first hit to death", 2_000, second.durationMs);
-		assertEquals(10.0, second.rows.get(0).dps, 0.01);
+		TargetMeters.Meter p1 = meters.get(2);
+		assertEquals(400, p1.total);
+		assertEquals("biggest first", "Bob", p1.rows.get(0).name);
+		assertEquals(75.0, p1.rows.get(0).percent, 0.01);
+		assertEquals("300 over 10 s", 30.0, p1.rows.get(0).dps, 0.01);
+		assertFalse(p1.dead);
+
+		TargetMeters.Meter p3 = meters.get(0);
+		assertTrue("died in P3", p3.dead);
+		assertEquals(3_000, p3.durationMs);
 	}
 
 	@Test
-	public void aLiveTargetsTimeRunsWhileTheFightRuns()
+	public void oneFormMeansNoPhaseNumber()
 	{
-		TargetMeters.Meter m = TargetMeters.of(fightWithTwoGoblins(), "302:1", "x", true, 21_000);
-		assertEquals(20_000, m.durationMs);
+		Fight f = new Fight("f", "s", 0);
+		f.phaseHit(1_000, "302:1", 3029, "Goblin", "Alice", 5, false);
+		assertEquals("Goblin", TargetMeters.ofFight(f, false, 2_000).get(0).title);
 	}
 
 	@Test
-	public void npcsNotInTheFightHaveNoMeter()
+	public void theLivePhaseRunsToNow()
 	{
-		assertNull(TargetMeters.of(fightWithTwoGoblins(), "302:9", "x", true, 0));
-		assertNull(TargetMeters.of(null, "302:1", "x", true, 0));
+		Fight f = new Fight("f", "s", 0);
+		f.phaseHit(1_000, "302:1", 3029, "Goblin", "Alice", 5, false);
+		TargetMeters.Meter m = TargetMeters.ofFight(f, true, 11_000).get(0);
+		assertTrue(m.live);
+		assertEquals(10_000, m.durationMs);
+	}
+
+	@Test
+	public void keepsTheLast20RunningFightFirstWithoutRaidDuplicates()
+	{
+		List<Fight> history = new ArrayList<>();
+		for (int i = 0; i < 30; i++)
+		{
+			Fight f = new Fight("old" + i, "s", 0);
+			f.phaseHit(1_000 + i, "302:" + i, 3029, "Goblin " + i, "Alice", 5, false);
+			history.add(f);
+		}
+		Fight raidBoss = verzik();
+		raidBoss.partOf = "raid";
+		history.add(0, raidBoss);
+		Fight running = new Fight("now", "s", 0);
+		running.phaseHit(60_000, "302:99", 3029, "Hill Giant", "Alice", 9, false);
+
+		List<TargetMeters.Meter> meters = TargetMeters.recent(running, history, 70_000, 20);
+		assertEquals(20, meters.size());
+		assertEquals("Hill Giant", meters.get(0).title);
+		assertTrue(meters.get(0).live);
+		assertEquals("a raid's boss part is skipped", "Goblin 0", meters.get(1).title);
+		assertFalse(meters.get(1).live);
+	}
+
+	@Test
+	public void fightsSavedBeforePhasesStillGetMeters()
+	{
+		Fight f = new Fight("old", "s", 0);
+		TargetStats t = f.target("302:1", 3029, "Goblin", false);
+		t.hitAt(1_000);
+		t.hitAt(5_000);
+		f.player("Alice", PlayerKind.LOCAL).addHit("302:1", 40, false);
+		f.phases = null;
+		List<TargetMeters.Meter> meters = TargetMeters.recent(null, Collections.singletonList(f), 9_000, 20);
+		assertEquals(1, meters.size());
+		assertEquals(40, meters.get(0).total);
+		assertEquals(10.0, meters.get(0).rows.get(0).dps, 0.01);
 	}
 }
