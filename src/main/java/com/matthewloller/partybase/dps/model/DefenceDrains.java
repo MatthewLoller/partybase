@@ -86,9 +86,31 @@ public class DefenceDrains
 			magicCurrent = npc.magicLevel;
 		}
 
+		/** A target at any defence level, for planning specs. */
+		Target(String name, int base, int current, boolean demon, int floor)
+		{
+			this.name = name;
+			this.base = base;
+			this.magicBase = 0;
+			this.demon = demon;
+			this.floor = floor;
+			this.current = current;
+		}
+
 		public int getCurrent()
 		{
 			return current;
+		}
+
+		/** The lowest the defence can go. */
+		public int getFloor()
+		{
+			return floor;
+		}
+
+		public boolean isDemon()
+		{
+			return demon;
 		}
 
 		/** The magic level blocks spells, so a lower one helps your magic hit chance. */
