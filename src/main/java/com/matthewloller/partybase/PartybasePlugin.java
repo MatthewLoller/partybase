@@ -41,6 +41,7 @@ import com.matthewloller.partybase.party.events.PartybaseMemberData;
 import com.matthewloller.partybase.party.events.PartybasePartyChanged;
 import com.matthewloller.partybase.party.events.PartybaseUserPart;
 import com.matthewloller.partybase.party.events.PartybaseUserSync;
+import com.matthewloller.partybase.pings.PingModule;
 import com.matthewloller.partybase.tiles.TileModule;
 import com.matthewloller.partybase.ui.PlayerPanel;
 import com.matthewloller.partybase.ui.prayer.PrayerSprites;
@@ -169,6 +170,10 @@ public class PartybasePlugin extends Plugin
 	@Inject
 	private TileModule tiles;
 
+	/** League of Legends style party pings (ported from Better Pings). */
+	@Inject
+	private PingModule pings;
+
 	/** The started modules, in start order. */
 	private List<PartybaseModule> modules = Collections.emptyList();
 
@@ -204,7 +209,7 @@ public class PartybasePlugin extends Plugin
 	{
 		// the party first: the modules register their messages with it
 		partyLink.startUp();
-		modules = Arrays.asList(dps, defence, metronome, tiles);
+		modules = Arrays.asList(dps, defence, metronome, tiles, pings);
 		for (PartybaseModule module : modules)
 		{
 			module.startUp(this);

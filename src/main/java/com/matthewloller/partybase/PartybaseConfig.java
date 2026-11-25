@@ -3,6 +3,7 @@
  * Copyright (c) 2026, tjeerocka <https://github.com/tjeerocka>
  * Copyright (c) 2026, Heisty <https://github.com/Falsary>
  * Copyright (c) 2020, vincent0955 <https://github.com/vincent0955>
+ * Copyright (c) 2026, ocean (Better Pings) <https://github.com/oshaunbeck>
  * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
  * All rights reserved.
  *
@@ -30,6 +31,7 @@ package com.matthewloller.partybase;
 
 import com.matthewloller.partybase.dps.model.MeterMode;
 import com.matthewloller.partybase.metronome.FontTypes;
+import com.matthewloller.partybase.pings.QuickPing;
 import java.awt.Color;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -1579,5 +1581,162 @@ public interface PartybaseConfig extends Config
 	default int overheadXCenterOffset()
 	{
 		return 0;
+	}
+
+	// ---- Pings (from Better Pings) ----
+
+	@ConfigSection(name = "Pings", description = "League of Legends style ping wheel for the party", position = 60,
+		closedByDefault = true)
+	String pingsSection = "pings";
+
+
+	@ConfigItem(
+		section = pingsSection,
+		keyName = "pingHotkey",
+		name = "Ping hotkey",
+		description = "Hold this key and click a tile to open the ping wheel.<br>"
+			+ "Drag onto an option and release to send it.",
+		position = 1
+	)
+	default Keybind pingHotkey()
+	{
+		return Keybind.ALT;
+	}
+
+	@ConfigItem(
+		section = pingsSection,
+		keyName = "hotkeyOnlyWheel",
+		name = "Hotkey-only wheel",
+		description = "Open the wheel by just holding the hotkey - no clicking. Aim by moving the mouse<br>"
+			+ "and release the key to ping the tile you hovered when it opened. Mouse clicks pass<br>"
+			+ "through to the game, so pinging never interferes with movement.",
+		position = 2
+	)
+	default boolean hotkeyOnlyWheel()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		section = pingsSection,
+		keyName = "quickPing",
+		name = "Quick ping",
+		description = "Ping sent without choosing a wheel option: a quick hotkey+click,<br>"
+			+ "or a quick hotkey tap in hotkey-only mode.",
+		position = 3
+	)
+	default QuickPing quickPing()
+	{
+		return QuickPing.DANGER;
+	}
+
+	@Range(min = 2, max = 15)
+	@Units(Units.SECONDS)
+	@ConfigItem(
+		section = pingsSection,
+		keyName = "pingDuration",
+		name = "Ping duration",
+		description = "How long pings stay visible in the scene and on the minimap.",
+		position = 4
+	)
+	default int pingDuration()
+	{
+		return 6;
+	}
+
+	@ConfigSection(
+		name = "Pings: Alerts",
+		description = "Extra feedback when a ping is sent or received.",
+		position = 61,
+		closedByDefault = true
+	)
+	String pingAlertsSection = "pingAlerts";
+
+	@ConfigItem(
+		section = pingAlertsSection,
+		keyName = "playSounds",
+		name = "Ping sounds",
+		description = "Play a distinct sound for each ping type.",
+		position = 11
+	)
+	default boolean playSounds()
+	{
+		return true;
+	}
+
+	@Range(max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		section = pingAlertsSection,
+		keyName = "soundVolume",
+		name = "Sound volume",
+		description = "Volume of ping sounds.",
+		position = 12
+	)
+	default int soundVolume()
+	{
+		return 65;
+	}
+
+	@ConfigItem(
+		section = pingAlertsSection,
+		keyName = "chatLines",
+		name = "Chat messages",
+		description = "Show a chat line when a ping is sent or received, e.g. 'Zezima: Danger!'.",
+		position = 13
+	)
+	default boolean chatLines()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		section = pingAlertsSection,
+		keyName = "minimapBlips",
+		name = "Minimap blips",
+		description = "Show pings on the minimap.<br>"
+			+ "Pings out of minimap range are clamped to its edge to show their direction.",
+		position = 14
+	)
+	default boolean minimapBlips()
+	{
+		return true;
+	}
+
+	@Range(max = 2000)
+	@Units(Units.MILLISECONDS)
+	@ConfigItem(
+		section = pingAlertsSection,
+		keyName = "alertCooldown",
+		name = "Alert cooldown",
+		description = "Minimum time between sound/chat alerts from the same party member.<br>"
+			+ "0 alerts on every single ping, League style. Raise it if pings get spammy.",
+		position = 15
+	)
+	default int alertCooldown()
+	{
+		return 0;
+	}
+
+	@ConfigSection(
+		name = "Pings: Compatibility",
+		description = "Interoperability with the standard Party plugin.",
+		position = 62,
+		closedByDefault = true
+	)
+	String pingCompatibilitySection = "pingCompatibility";
+
+	@ConfigItem(
+		section = pingCompatibilitySection,
+		keyName = "vanillaFallback",
+		name = "Vanilla fallback ping",
+		description = "Also send a standard party tile-ping with every wheel ping, so party members<br>"
+			+ "without League Pings still see something. Members who do run League Pings<br>"
+			+ "will see both the wheel ping and the vanilla tile flash.",
+		position = 21
+	)
+	default boolean vanillaFallback()
+	{
+		return false;
 	}
 }

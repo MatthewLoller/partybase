@@ -6,6 +6,7 @@ An all-in-one RuneLite party plugin. It combines three Plugin Hub plugins into o
 - [GoldenDPS](https://github.com/tjeerocka/goldendps) by tjeerocka: damage, DPS and healing meter.
 - [Better Party Defence](https://github.com/Falsary/better-party-defence) by Heisty: boss defence tracking.
 - [Visual Metronome](https://github.com/vincent0955/Visual-metronome) by vincent0955: a tick metronome, here synced to the party leader.
+- [Better Pings](https://github.com/oshaunbeck/better-pings-extension) by ocean: League of Legends style ping wheel.
 
 It also shares tile packs from [Tile Packs](https://github.com/TrevorMDev/tile-packs) by TrevorMDev.
 
@@ -81,6 +82,15 @@ The Visual Metronome plugin is built in: a box, tile, number or mouse-following 
 - **The leader's side:** the leader's client sends its metronome every game tick while it shows one and the party has someone else in it. The leader's own metronome is never changed.
 - **Servers:** sync goes through Partybase's party connection, so it works on RuneLite's party server and on a custom server.
 
+## Pings
+
+League of Legends style pings for the party (from Better Pings).
+
+- **Pinging:** hold **Alt** (setting: Ping hotkey) and click a tile to open the ping wheel. Drag to **Danger** (top, yellow), **Pray melee** (right, red), **Pray magic** (bottom, blue) or **Pray ranged** (left, green) and let go. A quick Alt+click without dragging sends the Quick ping (Danger by default). With **Hotkey-only wheel** on, holding Alt alone opens the wheel under the mouse.
+- **What everyone sees:** an icon on the tile, a minimap blip, a chat line and a sound. Each can be turned off under Pings: Alerts.
+- **Servers:** pings go through Partybase's party connection, so they work on RuneLite's party server and on a custom server. The optional "vanilla fallback" also sends RuneLite's own tile ping, on RuneLite's party only.
+- **Instances:** a ping marks the exact tile, so it lines up for party members in the same instance.
+
 ## Party leader and marked targets
 
 - **Leader:** the member who joined the party first leads. If the leader leaves, the earliest remaining member takes over.
@@ -128,6 +138,7 @@ All settings are in the Partybase config panel, in these sections:
 | DPS: party | Sharing, counting others, raid party and own party, auto boss report, leave on logout, chat colour |
 | DPS: overlay | Show overlay, compact mode, max bars, width, hide when empty, your bar colour, overall meter, boss meter, simple defence label, hit chance, Max hit column |
 | Metronome, Metronome: ... | Show metronome, sync with party leader, and Visual Metronome's display, colour, cycle and hotkey settings |
+| Pings, Pings: Alerts, Pings: Compatibility | Ping hotkey, hotkey-only wheel, quick ping, duration, sounds and volume, chat lines, minimap blips, alert cooldown, vanilla fallback |
 | Defence: general to Defence: effect info boxes | Defence tracker display, info boxes, text and icons, colours, magic defence, effect info boxes |
 
 ## How party data travels
@@ -144,6 +155,7 @@ All party data goes through a party server: RuneLite's, or your own relay server
 | `PartybaseTilePack` | A shared tile pack, in parts |
 | `PartybasePartyTiles` | The leader's party tiles: set, put, remove or clear |
 | `PartybaseMetronomeSync` | The leader's metronome, every game tick while it shows one |
+| `PartybasePing` | A ping: its type and tile |
 | `SpecialCounterUpdate` | Defence-draining specs, in RuneLite's Special Attack Counter format |
 | `PartyChatMessage` | Fight and boss reports, shown as party chat |
 | `UserSync` | Sent after joining, asking everyone to resend their full state |
@@ -178,6 +190,7 @@ gradlew build   # compile, checkstyle and tests
 - `dps`: the DPS meter, party leader and marked targets (`DpsModule`), from GoldenDPS.
 - `defence`: the defence tracker (`DefenceModule`), from Better Party Defence.
 - `metronome`: the tick metronome (`MetronomeModule`), from Visual Metronome.
+- `pings`: party pings (`PingModule`), from Better Pings.
 - `tiles`: tile pack sharing and party tiles (`TileModule`, `PartyTiles`); `TilePacksSource` reads the Tile Packs plugin's data, and `SharedTilesOverlay` is ported from it.
 
 Each feature is a `PartybaseModule`: a Guice singleton that `PartybasePlugin` starts and registers on the event bus, then stops in reverse order. `PartyLink` starts before the modules and stops after them. All settings live in `PartybaseConfig`. Party messages are named `Partybase*`.
@@ -197,6 +210,6 @@ Because Partybase can connect to a server RuneLite doesn't run, its Plugin Hub e
 
 ## Credits and licences
 
-Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
+Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955), Better Pings (ocean) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
 
 Better Party Defence includes code derived from OSParty; see `LICENSE-OSPARTY.txt` and `ATTRIBUTION-better-party-defence.md`. GoldenDPS's boss list comes from RuneLite's DPS Counter plugin. Its monster stats (`npc_stats.tsv`) come from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki) (CC BY-NC-SA 3.0).
