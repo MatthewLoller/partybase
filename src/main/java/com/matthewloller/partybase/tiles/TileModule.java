@@ -27,6 +27,7 @@ package com.matthewloller.partybase.tiles;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.google.inject.Injector;
+import com.matthewloller.partybase.PartybaseConfig;
 import com.matthewloller.partybase.PartybaseModule;
 import com.matthewloller.partybase.PartybasePlugin;
 import com.matthewloller.partybase.dps.DpsModule;
@@ -60,6 +61,7 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.WorldViewLoaded;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -80,6 +82,8 @@ public class TileModule implements PartybaseModule
 	/** Most packs kept from one member, and parts kept for one pack. */
 	private static final int MAX_PACKS_PER_MEMBER = 100;
 	private static final int MAX_PARTS = 20;
+	/** Settings key (state group) of your chosen pack ids. */
+	private static final String CHOSEN_KEY = "tilePacksChosen";
 
 	/** A pack someone shared (you included). Fields are only changed on the Swing thread. */
 	public static final class SharedPack
@@ -152,6 +156,9 @@ public class TileModule implements PartybaseModule
 	@Inject
 	private ChatboxPanelManager chatbox;
 
+	@Inject
+	private ConfigManager configManager;
+
 	private SharedTilesOverlay overlay;
 	private PartyTiles partyTiles;
 	private volatile boolean partyTilesVisible = true;
@@ -161,6 +168,10 @@ public class TileModule implements PartybaseModule
 	/** Parts still missing, by sender and share id. */
 	private final Map<String, String[]> pending = new HashMap<>();
 	private final Deque<PartybaseTilePack> outbox = new ArrayDeque<>();
+	/** Packs you shared in this party, by share id, so members who join later get them too. */
+	private final Map<String, TilePackInfo> yourShares = Collections.synchronizedMap(new LinkedHashMap<>());
+	/** Pack ids you picked for the Tiles tab, saved in settings; null until loaded. */
+	private List<Integer> chosen;
 	private volatile List<DrawTile> drawTiles = Collections.emptyList();
 	private TilesPanel panel;
 
@@ -169,6 +180,7 @@ public class TileModule implements PartybaseModule
 	{
 		partyLink.registerMessage(PartybaseTilePack.class);
 		partyLink.registerMessage(PartybasePartyTiles.class);
+		partyLink.registerMessage(PartybaseTilePackRemove.class);
 		partyTiles = new PartyTiles(client, partyLink, dps, chatbox, () ->
 		{
 			clientThread.invokeLater(this::rebuildTiles);
@@ -191,6 +203,8 @@ public class TileModule implements PartybaseModule
 		overlayManager.remove(overlay);
 		partyLink.unregisterMessage(PartybaseTilePack.class);
 		partyLink.unregisterMessage(PartybasePartyTiles.class);
+		partyLink.unregisterMessage(PartybaseTilePackRemove.class);
+		yourShares.clear();
 		partyTiles = null;
 		synchronized (outbox)
 		{
@@ -237,13 +251,20 @@ public class TileModule implements PartybaseModule
 		return partyLink.isInParty();
 	}
 
-	/** Queues a pack for sending; it goes out over the next few ticks. */
+	/** Shares a pack with the party, and with members who join later in this party. */
 	void share(TilePackInfo pack)
 	{
 		if (!partyLink.isInParty())
 		{
 			return;
 		}
+		yourShares.put(String.valueOf(pack.id), pack);
+		queue(pack);
+	}
+
+	/** Queues a pack for sending; it goes out over the next few ticks. */
+	private void queue(TilePackInfo pack)
+	{
 		List<String> parts = split(pack.tilesJson, PART_CHARS);
 		synchronized (outbox)
 		{
@@ -301,6 +322,158 @@ public class TileModule implements PartybaseModule
 	{
 		pack.visible = visible;
 		clientThread.invokeLater(this::rebuildTiles);
+	}
+
+	/** The pack came from you. */
+	boolean isYours(SharedPack pack)
+	{
+		PartybaseMember local = partyLink.getLocalMember();
+		return local != null && local.getMemberId() == pack.fromMemberId;
+	}
+
+	/** You shared it, or you lead: you can take it off the party. */
+	boolean canRemoveFromParty(SharedPack pack)
+	{
+		return partyLink.isInParty() && (isYours(pack) || dps.youLead());
+	}
+
+	/** Takes the pack off everyone's list. */
+	void removeFromParty(SharedPack pack)
+	{
+		if (!canRemoveFromParty(pack))
+		{
+			return;
+		}
+		PartybaseTilePackRemove m = new PartybaseTilePackRemove();
+		m.owner = pack.fromMemberId;
+		m.shareId = pack.key.substring(pack.key.indexOf(':') + 1);
+		partyLink.send(m);
+		removeShared(m.owner, m.shareId);
+	}
+
+	/** Leader: takes every shared pack off the party. */
+	void clearSharedFromParty()
+	{
+		if (!partyLink.isInParty() || !dps.youLead())
+		{
+			return;
+		}
+		PartybaseTilePackRemove m = new PartybaseTilePackRemove();
+		m.all = true;
+		partyLink.send(m);
+		clearShared();
+	}
+
+	@Subscribe
+	public void onPartybaseTilePackRemove(PartybaseTilePackRemove m)
+	{
+		clientThread.invokeLater(() ->
+		{
+			long from = m.getMemberId();
+			boolean fromLeader = from == dps.leaderId();
+			if (m.all)
+			{
+				if (fromLeader)
+				{
+					clearShared();
+				}
+			}
+			else if (m.shareId != null && (from == m.owner || fromLeader))
+			{
+				removeShared(m.owner, m.shareId);
+			}
+		});
+	}
+
+	private void removeShared(long owner, String shareId)
+	{
+		shared.remove(owner + ":" + shareId);
+		PartybaseMember local = partyLink.getLocalMember();
+		if (local != null && local.getMemberId() == owner)
+		{
+			yourShares.remove(shareId);
+		}
+		clientThread.invokeLater(this::rebuildTiles);
+		refreshPanel();
+	}
+
+	private void clearShared()
+	{
+		shared.clear();
+		yourShares.clear();
+		synchronized (pending)
+		{
+			pending.clear();
+		}
+		clientThread.invokeLater(this::rebuildTiles);
+		refreshPanel();
+	}
+
+	// ---- your chosen packs (the trimmed list in the Tiles tab) ----
+
+	/** Your chosen packs, in the order you added them. The first time, the packs turned on in Tile Packs. */
+	synchronized List<Integer> chosenIds()
+	{
+		if (chosen == null)
+		{
+			chosen = new ArrayList<>();
+			String saved = configManager.getConfiguration(PartybaseConfig.STATE_GROUP, CHOSEN_KEY);
+			if (saved == null)
+			{
+				for (TilePackInfo p : source.packs())
+				{
+					if (p.enabled)
+					{
+						chosen.add(p.id);
+					}
+				}
+				saveChosen();
+			}
+			else
+			{
+				for (String id : saved.split(","))
+				{
+					try
+					{
+						chosen.add(Integer.valueOf(id.trim()));
+					}
+					catch (NumberFormatException ignored)
+					{
+						// skip a damaged entry
+					}
+				}
+			}
+		}
+		return new ArrayList<>(chosen);
+	}
+
+	synchronized void choose(TilePackInfo pack)
+	{
+		chosenIds();
+		if (!chosen.contains(pack.id))
+		{
+			chosen.add(pack.id);
+			saveChosen();
+		}
+	}
+
+	synchronized void unchoose(TilePackInfo pack)
+	{
+		chosenIds();
+		if (chosen.remove((Integer) pack.id))
+		{
+			saveChosen();
+		}
+	}
+
+	private void saveChosen()
+	{
+		StringBuilder sb = new StringBuilder();
+		for (Integer id : chosen)
+		{
+			sb.append(sb.length() > 0 ? "," : "").append(id);
+		}
+		configManager.setConfiguration(PartybaseConfig.STATE_GROUP, CHOSEN_KEY, sb.toString());
 	}
 
 	void remove(SharedPack pack)
@@ -430,9 +603,19 @@ public class TileModule implements PartybaseModule
 		{
 			PartyTiles pt = partyTiles;
 			PartybaseMember local = partyLink.getLocalMember();
-			if (pt != null && (local == null || local.getMemberId() != e.getMemberId()))
+			if (local == null || local.getMemberId() != e.getMemberId())
 			{
-				pt.sendAllIfLeader();
+				if (pt != null)
+				{
+					pt.sendAllIfLeader();
+				}
+				// packs you shared belong to this party session: the newcomer gets them too
+				List<TilePackInfo> mine;
+				synchronized (yourShares)
+				{
+					mine = new ArrayList<>(yourShares.values());
+				}
+				mine.forEach(this::queue);
 			}
 		});
 	}
@@ -494,6 +677,7 @@ public class TileModule implements PartybaseModule
 		}
 		// shared packs belong to the party
 		shared.clear();
+		yourShares.clear();
 		synchronized (pending)
 		{
 			pending.clear();

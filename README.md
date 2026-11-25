@@ -46,9 +46,13 @@ The party controls are at the top of this tab: start or leave a party, join one 
 
 ### Tiles
 
-- **Party tiles:** the tiles the leader marked (see Party tiles). Untick to hide them, **Save** adds them to Tile Packs as one custom pack, and the leader can **Clear** them for everyone.
-- **Shared with the party:** packs that party members shared. Tick a pack to draw it, **Save** adds it to Tile Packs as a custom pack, and **x** removes it.
-- **Your Tile Packs:** every pack in your Tile Packs plugin, the ones you have turned on first, with a search box. **Share** sends one pack; **Share all turned on** sends every pack you have turned on.
+Three parts, top to bottom:
+
+- **This party:** everything tied to the current party session, cleared when you leave or switch parties.
+  - **Party tiles:** the tiles the leader marked. Untick to hide them, **Save** adds them to Tile Packs as one custom pack, and the leader can **Clear** them for everyone.
+  - **Shared packs:** tile packs members shared. Tick one to draw it and **Save** to add it to Tile Packs. **Unshare** takes a pack off the party for everyone; you can unshare your own packs, and the leader can unshare anyone's. Packs you can't unshare get **x** instead, which only hides them for you. The leader also gets **Clear shared packs** to take every shared pack off the party.
+- **My tile packs:** your own short list of packs, not all of Tile Packs. **Share** sends one to the party and **Share all** sends the whole list. **-** takes a pack off your list (it stays in Tile Packs). The first time, the list starts with the packs you have turned on in Tile Packs, and it's saved after that.
+- **Look up tile packs:** type part of a name (for example "hydra") to search every pack in Tile Packs, and press **+** to add it to your list.
 
 ### Metronome
 
@@ -58,11 +62,12 @@ The party controls are at the top of this tab: start or leave a party, join one 
 
 ## Tile pack sharing
 
-- **Where packs come from:** Partybase reads the Tile Packs plugin's own data. Built-in packs come from the installed plugin, so they match your Tile Packs version. Edited and custom packs, and which packs are turned on, come from its settings. Without Tile Packs installed, only packs saved in its settings are listed.
-- **Who can share:** anyone in the party.
+- **Where packs come from:** Partybase reads the Tile Packs plugin's own data. Built-in packs come from the installed plugin, so they match your Tile Packs version. Edited and custom packs, and which packs are turned on, come from its settings. Without Tile Packs installed, only packs saved in its settings can be found.
+- **Who can share:** anyone in the party. Who can unshare: the member who shared a pack, or the leader. The leader can clear every shared pack at once.
 - **What shows:** Partybase draws shared packs itself, so receivers don't need Tile Packs. Packs from the leader show straight away; packs from other members wait until you tick them. Your own shared packs are listed but start hidden, because Tile Packs already draws them.
-- **How long they last:** shared packs stay until you leave or switch parties. **Save** keeps a pack for good by adding it to Tile Packs as a custom pack. Tile Packs reads its settings when it starts, so the pack appears there after Tile Packs or the client restarts.
-- **Sending:** big packs are split into 12,000-character parts and sent two parts per game tick, so sharing many packs at once doesn't flood the party server. Sharing a pack again replaces the earlier copy.
+- **Tied to the party session:** shared packs stay while the party lasts. Members who join later get every pack that's still shared, because each sharer sends theirs again when someone joins. Everything is cleared when you leave or switch parties.
+- **Keeping one:** **Save** adds a pack to Tile Packs as a custom pack. Tile Packs reads its settings when it starts, so it appears there after Tile Packs or the client restarts.
+- **Sending:** big packs are split into 12,000-character parts and sent two parts per game tick, so sharing many packs doesn't flood the party server. Sharing a pack again replaces the earlier copy.
 
 ## Party tiles
 
@@ -155,6 +160,7 @@ All party data goes through a party server: RuneLite's, or your own relay server
 | `PartybaseDpsPartyMessage` | Join times, leader changes, kicks, and marks |
 | `PartybaseDefence*` | Defence specs, encounter state, Red Keris timer |
 | `PartybaseTilePack` | A shared tile pack, in parts |
+| `PartybaseTilePackRemove` | Unshare a pack, or (leader) clear every shared pack |
 | `PartybasePartyTiles` | The leader's party tiles: set, put, remove or clear |
 | `PartybaseMetronomeSync` | The leader's metronome, every game tick while it shows one |
 | `PartybasePing` | A ping: its type and tile |

@@ -29,8 +29,10 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.GridLayout;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -47,20 +49,25 @@ import javax.swing.event.DocumentListener;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
-/** The Tiles tab: your Tile Packs packs to share, and the packs shared with the party. Swing thread only. */
+/**
+ * The Tiles tab, top to bottom: this party's tiles (leader's marks and shared packs), your own short list of Tile
+ * Packs packs to share, and a lookup to add more packs to that list. Swing thread only.
+ */
 class TilesPanel extends JPanel
 {
 	private static final Color GOLD = new Color(255, 196, 0);
-	/** Your packs shown at once; type to search the rest. */
-	private static final int MAX_LISTED = 40;
+	private static final int MAX_RESULTS = 30;
 
 	private final TileModule tiles;
-	private final JPanel sharedList = new JPanel();
-	private final JPanel yourList = new JPanel();
+	private final JPanel sessionList = new JPanel();
+	private final JPanel chosenList = new JPanel();
+	private final JPanel resultList = new JPanel();
 	private final JLabel status = small("", ColorScheme.LIGHT_GRAY_COLOR);
 	private final JTextField search = new JTextField();
-	private final JButton shareAll = new JButton("Share all turned on");
-	private List<TilePackInfo> yours = new ArrayList<>();
+	private final JButton shareAll = button("Share all", "Share every pack in your list with the party");
+	private final JButton clearShared = button("Clear shared packs", "Leader: take every shared pack off the party");
+	/** Every pack from Tile Packs, by id. */
+	private Map<Integer, TilePackInfo> all = new HashMap<>();
 
 	TilesPanel(TileModule tiles)
 	{
@@ -68,55 +75,63 @@ class TilesPanel extends JPanel
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setBorder(new EmptyBorder(8, 8, 8, 8));
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
+		for (JPanel list : new JPanel[] {sessionList, chosenList, resultList})
+		{
+			list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+			list.setOpaque(false);
+		}
 
-		sharedList.setLayout(new BoxLayout(sharedList, BoxLayout.Y_AXIS));
-		sharedList.setOpaque(false);
-		yourList.setLayout(new BoxLayout(yourList, BoxLayout.Y_AXIS));
-		yourList.setOpaque(false);
-
-		add(heading("Shared with the party"));
-		add(Box.createVerticalStrut(4));
-		add(sharedList);
-		add(Box.createVerticalStrut(12));
-		add(heading("Your Tile Packs"));
-		add(Box.createVerticalStrut(4));
-		add(status);
-		add(Box.createVerticalStrut(4));
-
-		shareAll.setFocusable(false);
-		shareAll.setToolTipText("Share every pack you have turned on in Tile Packs");
-		shareAll.addActionListener(e -> shareAllEnabled());
-		JPanel shareRow = new JPanel(new GridLayout(1, 1));
-		shareRow.setOpaque(false);
-		shareRow.add(shareAll);
-		add(shareRow);
-		add(Box.createVerticalStrut(4));
-
-		search.setToolTipText("Search your packs");
+		clearShared.addActionListener(e ->
+		{
+			if (JOptionPane.showConfirmDialog(this, "Take every shared tile pack off the party?", "Partybase",
+				JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+			{
+				tiles.clearSharedFromParty();
+			}
+		});
+		shareAll.addActionListener(e -> shareAllChosen());
+		search.setToolTipText("Type part of a pack's name, for example \"hydra\" or \"sepulchre\"");
 		search.getDocument().addDocumentListener(new DocumentListener()
 		{
 			@Override
 			public void insertUpdate(DocumentEvent e)
 			{
-				listYours();
+				listResults();
 			}
 
 			@Override
 			public void removeUpdate(DocumentEvent e)
 			{
-				listYours();
+				listResults();
 			}
 
 			@Override
 			public void changedUpdate(DocumentEvent e)
 			{
-				listYours();
+				listResults();
 			}
 		});
+
+		add(heading("This party"));
+		add(small("Cleared when you leave or switch parties", ColorScheme.LIGHT_GRAY_COLOR));
+		add(Box.createVerticalStrut(4));
+		add(sessionList);
+		add(Box.createVerticalStrut(4));
+		add(wide(clearShared));
+		add(Box.createVerticalStrut(12));
+		add(heading("My tile packs"));
+		add(Box.createVerticalStrut(4));
+		add(chosenList);
+		add(Box.createVerticalStrut(4));
+		add(wide(shareAll));
+		add(Box.createVerticalStrut(12));
+		add(heading("Look up tile packs"));
+		add(Box.createVerticalStrut(4));
+		add(status);
+		add(Box.createVerticalStrut(4));
 		add(search);
 		add(Box.createVerticalStrut(4));
-		add(yourList);
-
+		add(resultList);
 		for (Component c : getComponents())
 		{
 			((JComponent) c).setAlignmentX(LEFT_ALIGNMENT);
@@ -124,71 +139,59 @@ class TilesPanel extends JPanel
 		refreshShared();
 	}
 
-	/** Reads your packs again (they may have changed in Tile Packs). */
+	/** Reads the packs again (they may have changed in Tile Packs). */
 	void reload()
 	{
-		yours = tiles.yourPacks();
-		long on = yours.stream().filter(TilePackInfo::isEnabled).count();
+		Map<Integer, TilePackInfo> byId = new HashMap<>();
+		for (TilePackInfo p : tiles.yourPacks())
+		{
+			byId.put(p.id, p);
+		}
+		all = byId;
 		status.setText(!tiles.isTilePacksInstalled()
-			? "<html>Tile Packs is not installed: only packs saved in its settings are listed.</html>"
-			: yours.size() + " packs, " + on + " turned on in Tile Packs");
-		shareAll.setText("Share all turned on (" + on + ")");
-		listYours();
+			? "<html>Tile Packs is not installed: only packs saved in its settings can be found.</html>"
+			: all.size() + " packs in Tile Packs");
+		listChosen();
+		listResults();
 		refreshShared();
 	}
 
+	// ---- this party: party tiles and shared packs ----
+
 	void refreshShared()
 	{
-		sharedList.removeAll();
-		sharedList.add(partyTilesRow());
-		sharedList.add(Box.createVerticalStrut(2));
+		sessionList.removeAll();
+		addRow(sessionList, partyTilesRow());
 		List<TileModule.SharedPack> packs = tiles.sharedPacks();
 		if (packs.isEmpty())
 		{
-			sharedList.add(small("Nothing shared yet.", ColorScheme.LIGHT_GRAY_COLOR));
+			addRow(sessionList, small("No tile packs shared yet.", ColorScheme.LIGHT_GRAY_COLOR));
 		}
 		for (TileModule.SharedPack p : packs)
 		{
-			JComponent row = sharedRow(p);
-			row.setAlignmentX(LEFT_ALIGNMENT);
-			sharedList.add(row);
-			sharedList.add(Box.createVerticalStrut(2));
+			addRow(sessionList, sharedRow(p));
 		}
-		boolean inParty = tiles.canShare();
-		shareAll.setEnabled(inParty);
-		sharedList.revalidate();
-		sharedList.repaint();
-		listYours();
+		clearShared.setVisible(tiles.canMarkTiles() && tiles.canShare());
+		clearShared.setEnabled(!packs.isEmpty());
+		sessionList.revalidate();
+		sessionList.repaint();
+		listChosen();
 	}
 
 	/** The leader's party tiles: show or hide, save, and (for the leader) clear. */
 	private JComponent partyTilesRow()
 	{
 		int count = tiles.partyTileCount();
-		JCheckBox show = new JCheckBox("Party tiles (" + count + ")", tiles.isPartyTilesVisible());
-		show.setOpaque(false);
-		show.setFocusable(false);
-		show.setForeground(Color.WHITE);
-		show.setToolTipText("Tiles the party leader marked (shift right-click a tile to mark one if you lead)");
+		JCheckBox show = checkBox("Party tiles (" + count + ")", tiles.isPartyTilesVisible());
+		show.setToolTipText("Tiles the leader marked: shift right-click a tile to mark one (leader or solo)");
 		show.addActionListener(e -> tiles.setPartyTilesVisible(show.isSelected()));
 
 		JButton save = button("Save", "Add the party tiles to Tile Packs as one custom pack");
 		save.setEnabled(count > 0);
-		save.addActionListener(e ->
-		{
-			int id = tiles.savePartyTiles();
-			if (id >= 0)
-			{
-				JOptionPane.showMessageDialog(this, "The party tiles were added to Tile Packs (pack " + id + ").\n"
-					+ "Restart Tile Packs (or the client) to see them there.", "Partybase", JOptionPane.INFORMATION_MESSAGE);
-			}
-		});
-		JButton clear = button("Clear", "Remove every party tile, for the whole party");
+		save.addActionListener(e -> savedMessage("the party tiles", tiles.savePartyTiles()));
+		JButton clear = button("Clear", tiles.canMarkTiles() ? "Remove every party tile, for the whole party"
+			: "Only the party leader can clear party tiles; untick to hide them");
 		clear.setEnabled(count > 0 && tiles.canMarkTiles());
-		if (!tiles.canMarkTiles())
-		{
-			clear.setToolTipText("Only the party leader can clear party tiles; untick to hide them");
-		}
 		clear.addActionListener(e ->
 		{
 			if (JOptionPane.showConfirmDialog(this, "Remove all " + count + " party tiles for the whole party?", "Partybase",
@@ -197,102 +200,189 @@ class TilesPanel extends JPanel
 				tiles.clearPartyTiles();
 			}
 		});
-
-		JPanel buttons = new JPanel(new GridLayout(1, 0, 2, 0));
-		buttons.setOpaque(false);
-		buttons.add(save);
-		buttons.add(clear);
-
-		JPanel row = new JPanel(new BorderLayout(4, 0));
-		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		row.setBorder(new EmptyBorder(2, 4, 2, 4));
-		row.add(show, BorderLayout.CENTER);
-		row.add(small("shift right-click a tile to mark (leader)", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.SOUTH);
-		row.add(buttons, BorderLayout.EAST);
-		row.setAlignmentX(LEFT_ALIGNMENT);
-		return row;
+		return row(show, "marked by the leader", save, clear);
 	}
 
 	private JComponent sharedRow(TileModule.SharedPack p)
 	{
-		JCheckBox show = new JCheckBox(p.name, p.visible);
-		show.setOpaque(false);
-		show.setFocusable(false);
-		show.setForeground(Color.WHITE);
+		JCheckBox show = checkBox(p.name, p.visible);
 		show.setToolTipText("Show " + p.name + " (" + p.points.size() + " tiles, from " + p.fromName + ")");
 		show.addActionListener(e -> tiles.setVisible(p, show.isSelected()));
 
 		JButton save = button("Save", "Add it to Tile Packs as a custom pack (shows there after Tile Packs restarts)");
-		save.addActionListener(e ->
+		save.addActionListener(e -> savedMessage(p.name, tiles.saveToTilePacks(p)));
+		JButton remove;
+		if (tiles.canRemoveFromParty(p))
 		{
-			int id = tiles.saveToTilePacks(p);
-			JOptionPane.showMessageDialog(this, p.name + " was added to Tile Packs (pack " + id + ").\n"
-				+ "Restart Tile Packs (or the client) to see it there.", "Partybase", JOptionPane.INFORMATION_MESSAGE);
-		});
-		JButton remove = button("x", "Remove this shared pack");
-		remove.addActionListener(e -> tiles.remove(p));
-
-		JPanel buttons = new JPanel(new GridLayout(1, 2, 2, 0));
-		buttons.setOpaque(false);
-		buttons.add(save);
-		buttons.add(remove);
-
-		JPanel row = new JPanel(new BorderLayout(4, 0));
-		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		row.setBorder(new EmptyBorder(2, 4, 2, 4));
-		row.add(show, BorderLayout.CENTER);
-		row.add(small("from " + p.fromName, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.SOUTH);
-		row.add(buttons, BorderLayout.EAST);
-		return row;
+			remove = button("Unshare", "Take " + p.name + " off the party, for everyone");
+			remove.addActionListener(e -> tiles.removeFromParty(p));
+		}
+		else
+		{
+			remove = button("x", "Remove it from your list (others keep it)");
+			remove.addActionListener(e -> tiles.remove(p));
+		}
+		return row(show, "from " + p.fromName, save, remove);
 	}
 
-	private void listYours()
+	// ---- my tile packs ----
+
+	private void listChosen()
 	{
-		yourList.removeAll();
-		String q = search.getText().trim().toLowerCase(Locale.ROOT);
+		chosenList.removeAll();
 		boolean inParty = tiles.canShare();
-		int shown = 0;
-		for (TilePackInfo pack : yours)
+		int count = 0;
+		for (Integer id : tiles.chosenIds())
 		{
-			if (!q.isEmpty() && !pack.name.toLowerCase(Locale.ROOT).contains(q))
+			TilePackInfo pack = all.get(id);
+			if (pack == null)
 			{
 				continue;
 			}
-			if (shown++ >= MAX_LISTED)
-			{
-				yourList.add(small("Type to search for more...", ColorScheme.LIGHT_GRAY_COLOR));
-				break;
-			}
-			JLabel name = small(pack.name, pack.enabled ? Color.WHITE : ColorScheme.LIGHT_GRAY_COLOR);
-			name.setToolTipText(pack.enabled ? "Turned on in Tile Packs" : "Turned off in Tile Packs");
+			count++;
 			JButton share = button("Share", inParty ? "Share " + pack.name + " with the party" : "Join a party first");
 			share.setEnabled(inParty);
 			share.addActionListener(e -> tiles.share(pack));
-			JPanel row = new JPanel(new BorderLayout(4, 0));
-			row.setOpaque(false);
-			row.setBorder(new EmptyBorder(1, 0, 1, 0));
-			row.add(name, BorderLayout.CENTER);
-			row.add(share, BorderLayout.EAST);
-			row.setAlignmentX(LEFT_ALIGNMENT);
-			yourList.add(row);
+			JButton drop = button("-", "Take it off your list (it stays in Tile Packs)");
+			drop.addActionListener(e ->
+			{
+				tiles.unchoose(pack);
+				listChosen();
+				listResults();
+			});
+			addRow(chosenList, row(small(pack.name, Color.WHITE), null, share, drop));
 		}
-		if (yours.isEmpty())
+		if (count == 0)
 		{
-			yourList.add(small("No tile packs found.", ColorScheme.LIGHT_GRAY_COLOR));
+			addRow(chosenList, small("<html>Your list is empty: look up packs below and press + to add them.</html>",
+				ColorScheme.LIGHT_GRAY_COLOR));
 		}
-		yourList.revalidate();
-		yourList.repaint();
+		shareAll.setText("Share all (" + count + ")");
+		shareAll.setEnabled(inParty && count > 0);
+		chosenList.revalidate();
+		chosenList.repaint();
 	}
 
-	private void shareAllEnabled()
+	private void shareAllChosen()
 	{
-		for (TilePackInfo pack : yours)
+		for (Integer id : tiles.chosenIds())
 		{
-			if (pack.enabled)
+			TilePackInfo pack = all.get(id);
+			if (pack != null)
 			{
 				tiles.share(pack);
 			}
 		}
+	}
+
+	// ---- look up ----
+
+	private void listResults()
+	{
+		resultList.removeAll();
+		String q = search.getText().trim().toLowerCase(Locale.ROOT);
+		if (q.isEmpty())
+		{
+			addRow(resultList, small("Type to find a pack.", ColorScheme.LIGHT_GRAY_COLOR));
+		}
+		else
+		{
+			List<Integer> chosen = tiles.chosenIds();
+			List<TilePackInfo> matches = new ArrayList<>();
+			for (TilePackInfo p : all.values())
+			{
+				if (p.name.toLowerCase(Locale.ROOT).contains(q))
+				{
+					matches.add(p);
+				}
+			}
+			matches.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+			int shown = 0;
+			for (TilePackInfo pack : matches)
+			{
+				if (shown++ >= MAX_RESULTS)
+				{
+					addRow(resultList, small((matches.size() - MAX_RESULTS) + " more: type more of the name",
+						ColorScheme.LIGHT_GRAY_COLOR));
+					break;
+				}
+				boolean added = chosen.contains(pack.id);
+				JButton add = button(added ? "Added" : "+", added ? "Already in your list" : "Add to your list");
+				add.setEnabled(!added);
+				add.addActionListener(e ->
+				{
+					tiles.choose(pack);
+					listChosen();
+					listResults();
+				});
+				JLabel name = small(pack.name, Color.WHITE);
+				name.setToolTipText(pack.builtIn ? "Comes with Tile Packs" : "Your own pack in Tile Packs");
+				addRow(resultList, row(name, pack.enabled ? "turned on in Tile Packs" : null, add));
+			}
+			if (matches.isEmpty())
+			{
+				addRow(resultList, small("No pack matches \"" + q + "\".", ColorScheme.LIGHT_GRAY_COLOR));
+			}
+		}
+		resultList.revalidate();
+		resultList.repaint();
+	}
+
+	// ---- widgets ----
+
+	private void savedMessage(String what, int id)
+	{
+		if (id < 0)
+		{
+			return;
+		}
+		JOptionPane.showMessageDialog(this, "Added " + what + " to Tile Packs (pack " + id + ").\n"
+			+ "Restart Tile Packs (or the client) to see them there.", "Partybase", JOptionPane.INFORMATION_MESSAGE);
+	}
+
+	private static void addRow(JPanel list, JComponent c)
+	{
+		c.setAlignmentX(LEFT_ALIGNMENT);
+		list.add(c);
+		list.add(Box.createVerticalStrut(2));
+	}
+
+	/** A row: main part, an optional grey note under it, and buttons on the right. */
+	private static JComponent row(JComponent main, String note, JButton... buttons)
+	{
+		JPanel right = new JPanel(new GridLayout(1, 0, 2, 0));
+		right.setOpaque(false);
+		for (JButton b : buttons)
+		{
+			right.add(b);
+		}
+		JPanel row = new JPanel(new BorderLayout(4, 0));
+		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		row.setBorder(new EmptyBorder(2, 4, 2, 4));
+		row.add(main, BorderLayout.CENTER);
+		if (note != null)
+		{
+			row.add(small(note, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.SOUTH);
+		}
+		row.add(right, BorderLayout.EAST);
+		return row;
+	}
+
+	private static JComponent wide(JButton b)
+	{
+		JPanel p = new JPanel(new GridLayout(1, 1));
+		p.setOpaque(false);
+		p.add(b);
+		return p;
+	}
+
+	private static JCheckBox checkBox(String text, boolean selected)
+	{
+		JCheckBox box = new JCheckBox(text, selected);
+		box.setOpaque(false);
+		box.setFocusable(false);
+		box.setForeground(Color.WHITE);
+		return box;
 	}
 
 	private static JLabel heading(String text)
@@ -300,7 +390,6 @@ class TilesPanel extends JPanel
 		JLabel l = new JLabel(text);
 		l.setFont(FontManager.getRunescapeBoldFont());
 		l.setForeground(GOLD);
-		l.setAlignmentX(LEFT_ALIGNMENT);
 		return l;
 	}
 
@@ -309,7 +398,6 @@ class TilesPanel extends JPanel
 		JLabel l = new JLabel(text);
 		l.setFont(FontManager.getRunescapeSmallFont());
 		l.setForeground(color);
-		l.setAlignmentX(LEFT_ALIGNMENT);
 		return l;
 	}
 
