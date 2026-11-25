@@ -66,6 +66,7 @@ class PartybasePanel extends PluginPanel
 	private static final String TAB_DPS = "DPS";
 	private static final String TAB_TILES = "Tiles";
 	private static final String TAB_METRONOME = "Metronome";
+	private static final String TAB_TARGETS = "Targets";
 	private static final Color GOLD = new Color(255, 196, 0);
 
 	private final PartybasePlugin plugin;
@@ -75,6 +76,7 @@ class PartybasePanel extends PluginPanel
 	private final JButton dpsTab = tabButton(TAB_DPS);
 	private final JButton tilesTab = tabButton(TAB_TILES);
 	private final JButton metronomeTab = tabButton(TAB_METRONOME);
+	private final JButton targetsTab = tabButton(TAB_TARGETS);
 	private final JLabel partyTimer = new JLabel();
 	private final JLabel leaderLabel = new JLabel();
 	private final Timer clock = new Timer(1000, e -> updateHeader());
@@ -164,6 +166,13 @@ class PartybasePanel extends PluginPanel
 		metronomeWrap.add(plugin.getMetronome().getPanel(), BorderLayout.NORTH);
 		cards.add(metronomeWrap, TAB_METRONOME);
 
+		final JPanel targetsWrap = new JPanel(new BorderLayout());
+		targetsWrap.add(plugin.getTargets().getPanel(), BorderLayout.NORTH);
+		final JScrollPane targetsScroll = new JScrollPane(targetsWrap);
+		targetsScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		targetsScroll.getVerticalScrollBar().setUnitIncrement(16);
+		cards.add(targetsScroll, TAB_TARGETS);
+
 		this.add(header(), BorderLayout.NORTH);
 		this.add(cards, BorderLayout.CENTER);
 		showTab(TAB_PARTY);
@@ -192,13 +201,21 @@ class PartybasePanel extends PluginPanel
 		dpsTab.addActionListener(e -> showTab(TAB_DPS));
 		tilesTab.addActionListener(e -> showTab(TAB_TILES));
 		metronomeTab.addActionListener(e -> showTab(TAB_METRONOME));
-		// two rows: four names don't fit across the sidebar
-		final JPanel tabs = new JPanel(new GridLayout(2, 2, 0, 0));
+		targetsTab.addActionListener(e -> showTab(TAB_TARGETS));
+		// three rows: two, two, then Targets across the whole width
+		final JPanel tabs = new JPanel(new GridLayout(0, 1, 0, 0));
+		final JPanel row1 = new JPanel(new GridLayout(1, 2, 0, 0));
+		final JPanel row2 = new JPanel(new GridLayout(1, 2, 0, 0));
+		row1.setOpaque(false);
+		row2.setOpaque(false);
 		tabs.setOpaque(false);
-		tabs.add(partyTab);
-		tabs.add(dpsTab);
-		tabs.add(tilesTab);
-		tabs.add(metronomeTab);
+		row1.add(partyTab);
+		row1.add(dpsTab);
+		row2.add(tilesTab);
+		row2.add(metronomeTab);
+		tabs.add(row1);
+		tabs.add(row2);
+		tabs.add(targetsTab);
 
 		final JPanel header = new JPanel(new BorderLayout(0, 6));
 		header.setBorder(new EmptyBorder(BORDER_OFFSET, BORDER_OFFSET, 0, BORDER_OFFSET));
@@ -224,12 +241,14 @@ class PartybasePanel extends PluginPanel
 		styleTab(dpsTab, TAB_DPS.equals(tab));
 		styleTab(tilesTab, TAB_TILES.equals(tab));
 		styleTab(metronomeTab, TAB_METRONOME.equals(tab));
+		styleTab(targetsTab, TAB_TARGETS.equals(tab));
 		if (TAB_TILES.equals(tab))
 		{
 			plugin.getTiles().onTabShown();
 		}
 		plugin.getDps().setPanelVisible(active && TAB_DPS.equals(tab));
 		plugin.getMetronome().setPanelVisible(active && TAB_METRONOME.equals(tab));
+		plugin.getTargets().setPanelVisible(active && TAB_TARGETS.equals(tab));
 	}
 
 	private static void styleTab(JButton b, boolean selected)
@@ -248,6 +267,7 @@ class PartybasePanel extends PluginPanel
 		updateHeader();
 		plugin.getDps().setPanelVisible(TAB_DPS.equals(shownTab));
 		plugin.getMetronome().setPanelVisible(TAB_METRONOME.equals(shownTab));
+		plugin.getTargets().setPanelVisible(TAB_TARGETS.equals(shownTab));
 	}
 
 	@Override
@@ -257,6 +277,7 @@ class PartybasePanel extends PluginPanel
 		clock.stop();
 		plugin.getDps().setPanelVisible(false);
 		plugin.getMetronome().setPanelVisible(false);
+		plugin.getTargets().setPanelVisible(false);
 	}
 
 	private void updateHeader()

@@ -34,6 +34,8 @@ import com.matthewloller.partybase.dps.model.PlayerKind;
 import com.matthewloller.partybase.dps.model.TargetMatcher;
 import com.matthewloller.partybase.party.PartyLink;
 import com.matthewloller.partybase.party.PartybaseMember;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.api.Client;
 import net.runelite.api.NPC;
 import net.runelite.api.WorldView;
@@ -45,6 +47,32 @@ import net.runelite.api.coords.WorldPoint;
  */
 class PartyUpdates
 {
+	/** The NPC a member last hit, from their own reports. */
+	static final class LastTarget
+	{
+		final String key;
+		final int npcId;
+		final String name;
+		final long atMs;
+
+		LastTarget(String key, int npcId, String name, long atMs)
+		{
+			this.key = key;
+			this.npcId = npcId;
+			this.name = name;
+			this.atMs = atMs;
+		}
+	}
+
+	/** Last target per party member id. */
+	private final Map<Long, LastTarget> lastTargets = new ConcurrentHashMap<>();
+
+	/** The NPC this member last hit, or null. */
+	LastTarget lastTarget(long memberId)
+	{
+		return lastTargets.get(memberId);
+	}
+
 	/** Other clients send the source as free text; anything this long is not a weapon or spell name. */
 	private static final int MAX_SOURCE_LENGTH = 64;
 
@@ -110,6 +138,7 @@ class PartyUpdates
 	void clear()
 	{
 		outgoing = new PartybaseDpsUpdate();
+		lastTargets.clear();
 	}
 
 	/** Sends this tick's update (when there is something to share) and starts the next one. */
@@ -149,6 +178,8 @@ class PartyUpdates
 		{
 			for (PartybaseDpsUpdate.Hit hit : update.hits)
 			{
+				lastTargets.put(update.getMemberId(), new LastTarget(TargetMatcher.key(update.world, hit.npcIndex), hit.npcId,
+					Names.clean(hit.npcName), now));
 				// party members on an older Partybase send the name with its color tags
 				String npcName = Names.clean(hit.npcName);
 				boolean boss = hit.boss || bosses.isBoss(hit.npcId, npcName);

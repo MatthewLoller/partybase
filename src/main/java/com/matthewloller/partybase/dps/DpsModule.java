@@ -46,9 +46,11 @@ import com.matthewloller.partybase.dps.model.RaidPoints;
 import com.matthewloller.partybase.dps.model.RaidScaling;
 import com.matthewloller.partybase.dps.model.TargetMatcher;
 import com.matthewloller.partybase.dps.model.TargetMeters;
+import com.matthewloller.partybase.dps.model.TargetStats;
 import com.matthewloller.partybase.dps.model.WeaponStyles;
 import com.matthewloller.partybase.party.PartyLink;
 import com.matthewloller.partybase.party.events.PartybaseUserPart;
+import java.awt.Color;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -61,9 +63,11 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Actor;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
@@ -72,6 +76,7 @@ import net.runelite.api.Menu;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
+import net.runelite.api.Player;
 import net.runelite.api.Skill;
 import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ChatMessage;
@@ -178,6 +183,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	private PartyReports reports;
 	private MeterViews views;
 	private DefenceDrains defence;
+	private NpcStats npcStats;
 	private final RaidScaling raidScaling = new RaidScaling();
 	private TargetHitChance hitChance;
 	/** Your hit chance on the monster you attack, null when unknown; read by the panel. */
@@ -235,7 +241,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			refreshOverlay();
 			updatePanel();
 		});
-		NpcStats npcStats = NpcStats.load();
+		npcStats = NpcStats.load();
 		defence = new DefenceDrains(npcStats, raidScaling);
 		partyUpdates = new PartyUpdates(client, partyLink, party, config, tracker, bosses, matcher, defence);
 		combat = new CombatEvents(client, partyLink, config, tracker, bosses, matcher, healing, barrows, party,
@@ -763,6 +769,126 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			out.add(new DpsPanel.TargetMeter(m.live ? icons.get(m.key) : null, m));
 		}
 		return out;
+	}
+
+	// ---- for the Targets tab (client thread) ----
+
+	/** An NPC the Targets tab can show. */
+	public static final class TargetRef
+	{
+		public final String key;
+		public final int npcId;
+		public final String name;
+		/** When it was marked, or last hit by the leader or the party. */
+		public final long atMs;
+		/** Its mark's icon, or null when it is not marked. */
+		public final ImageIcon icon;
+		public final Color color;
+
+		public TargetRef(String key, int npcId, String name, long atMs, ImageIcon icon, Color color)
+		{
+			this.key = key;
+			this.npcId = npcId;
+			this.name = name;
+			this.atMs = atMs;
+			this.icon = icon;
+			this.color = color;
+		}
+	}
+
+	/** How long the leader's last hit counts as their current target. */
+	private static final long LEADER_TARGET_MS = 60_000;
+
+	/** Marked NPCs, the most recently marked first. */
+	public List<TargetRef> markedTargets()
+	{
+		List<TargetRef> out = new ArrayList<>();
+		for (MarkedTarget.Mark m : marked.history())
+		{
+			out.add(0, new TargetRef(m.key, m.npcId, m.name, m.markedMs, m.icon.image(14), m.icon.getColor()));
+		}
+		return out;
+	}
+
+	/** The NPC the leader is attacking (you, when you lead or play solo), or null. */
+	public TargetRef leaderTarget()
+	{
+		long now = System.currentTimeMillis();
+		if (!party.inParty() || party.isLeader())
+		{
+			Player me = client.getLocalPlayer();
+			Actor target = me == null ? null : me.getInteracting();
+			if (target instanceof NPC)
+			{
+				NPC npc = (NPC) target;
+				return ref(TargetMatcher.key(client.getWorld(), npc.getIndex()), npc.getId(), Names.clean(npc.getName()), now);
+			}
+			return null;
+		}
+		PartyUpdates.LastTarget t = partyUpdates.lastTarget(party.getLeaderId());
+		return t == null || now - t.atMs > LEADER_TARGET_MS ? null : ref(t.key, t.npcId, t.name, t.atMs);
+	}
+
+	/** NPCs fought in the running (or last) fight: bosses first, then the most recently hit. */
+	public List<TargetRef> fightTargets(int max)
+	{
+		Fight fight = tracker.getCurrent() != null ? tracker.getCurrent() : tracker.getDisplayFight();
+		List<TargetStats> list = new ArrayList<>();
+		if (fight != null)
+		{
+			for (TargetStats t : fight.targets.values())
+			{
+				if (t.engaged)
+				{
+					list.add(t);
+				}
+			}
+		}
+		list.sort((a, b) -> a.boss != b.boss ? (a.boss ? -1 : 1) : Long.compare(b.lastMs, a.lastMs));
+		List<TargetRef> out = new ArrayList<>();
+		for (TargetStats t : list.subList(0, Math.min(max, list.size())))
+		{
+			out.add(ref(t.key, t.npcId, t.name, t.lastMs));
+		}
+		return out;
+	}
+
+	private TargetRef ref(String key, int npcId, String name, long atMs)
+	{
+		MarkedTarget.Mark m = marked.get(key);
+		return new TargetRef(key, npcId, name, atMs, m == null ? null : m.icon.image(14), m == null ? null : m.icon.getColor());
+	}
+
+	/** This NPC's meters (one per phase) in the running or last fight, newest first. */
+	public List<TargetMeters.Meter> meters(String key, long now)
+	{
+		Fight running = tracker.getCurrent();
+		Fight fight = running != null ? running : tracker.getDisplayFight();
+		List<TargetMeters.Meter> out = new ArrayList<>();
+		if (fight != null)
+		{
+			for (TargetMeters.Meter m : TargetMeters.ofFight(fight, running != null, now))
+			{
+				if (m.key.equals(key))
+				{
+					out.add(m);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** The NPC's stats from the bundled table, or null. */
+	public NpcStats.Npc npcStats(int npcId, String name)
+	{
+		return npcStats == null ? null : npcStats.get(npcId, name);
+	}
+
+	/** The NPC's defence now, after the specs that landed; -1 when nothing lowered it yet. */
+	public int loweredDefence(String key)
+	{
+		DefenceDrains.Target t = defence == null ? null : defence.get(key);
+		return t == null ? -1 : t.getCurrent();
 	}
 
 	/** The current marks; read by the marked target overlay. */

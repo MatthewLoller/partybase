@@ -42,6 +42,7 @@ import com.matthewloller.partybase.party.events.PartybasePartyChanged;
 import com.matthewloller.partybase.party.events.PartybaseUserPart;
 import com.matthewloller.partybase.party.events.PartybaseUserSync;
 import com.matthewloller.partybase.pings.PingModule;
+import com.matthewloller.partybase.targets.TargetsModule;
 import com.matthewloller.partybase.tiles.TileModule;
 import com.matthewloller.partybase.ui.PlayerPanel;
 import com.matthewloller.partybase.ui.prayer.PrayerSprites;
@@ -174,6 +175,11 @@ public class PartybasePlugin extends Plugin
 	@Inject
 	private PingModule pings;
 
+	/** The Targets tab: target cards, 3D model, defence plans. */
+	@Getter
+	@Inject
+	private TargetsModule targets;
+
 	/** The started modules, in start order. */
 	private List<PartybaseModule> modules = Collections.emptyList();
 
@@ -209,7 +215,7 @@ public class PartybasePlugin extends Plugin
 	{
 		// the party first: the modules register their messages with it
 		partyLink.startUp();
-		modules = Arrays.asList(dps, defence, metronome, tiles, pings);
+		modules = Arrays.asList(dps, defence, metronome, tiles, pings, targets);
 		for (PartybaseModule module : modules)
 		{
 			module.startUp(this);

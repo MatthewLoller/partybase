@@ -126,7 +126,7 @@ public final class TargetMeters
 	}
 
 	/** The fight's meters, newest phase first. */
-	static List<Meter> ofFight(Fight fight, boolean running, long now)
+	public static List<Meter> ofFight(Fight fight, boolean running, long now)
 	{
 		List<Meter> out = new ArrayList<>();
 		addFight(out, new HashSet<>(), fight, running, now, Integer.MAX_VALUE);

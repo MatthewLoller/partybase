@@ -46,6 +46,8 @@ class MarkedTarget
 		final int npcId;
 		final String name;
 		final TargetIcon icon;
+		/** When it was marked (or its icon changed). */
+		final long markedMs = System.currentTimeMillis();
 
 		Mark(String key, int npcId, String name, TargetIcon icon)
 		{

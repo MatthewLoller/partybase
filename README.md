@@ -16,7 +16,7 @@ Everyone in the party needs Partybase. It uses its own party message types, so i
 
 ## Sidebar
 
-The top of the sidebar shows **Party active 1:02:03** and the current leader. The timer counts from when the longest-standing current member joined the party. Below that are four tabs, in two rows: Party info, DPS, Tiles and Metronome.
+The top of the sidebar shows **Party active 1:02:03** and the current leader. The timer counts from when the longest-standing current member joined the party. Below that are five tabs in three rows: Party info and DPS, Tiles and Metronome, then Targets across the full width.
 
 ### Party info
 
@@ -60,6 +60,24 @@ Three parts, top to bottom:
 - **Show metronome** and **Sync with party leader**, the same switches as in the settings.
 - **Ticks per cycle:** buttons 1 to 10; the current one is outlined in gold. Picking one changes the metronome straight away.
 - **Status:** "Following the leader's metronome" while the leader's sync is arriving (the buttons are greyed out, because the leader's tick count wins), or "You lead: the party follows your metronome". When you lead, the number you pick goes to the whole party.
+
+### Targets
+
+The party's targets, each as a card, with the focused one's 3D model at the top.
+
+- **Which targets:** marked monsters (newest first), the monster the leader is attacking, then the other monsters of the current fight (bosses first, then the most recently hit), up to 12. Fights with several bosses at once, like the Dagannoth Kings, get a card per boss.
+- **Which one is focused:** the tab opens on whichever is newer, the latest mark or the leader's current target, and moves when either changes. Click a card to focus it and open it; click the focused card to fold it.
+- **3D model:** the focused monster, drawn in the sidebar with Model Popout's renderer. While it is on screen the model is live and animated; otherwise it is built still from the monster's game definition. Drag to turn it, scroll to zoom. It only draws while the tab is open, at up to 20 frames a second.
+- **Each card shows:**
+  - **DPS:** the monster's meters in the current (or last) fight, one per phase, with each player's damage, DPS and share.
+  - **Defence:** its defence now and at full, and the lowest it can go. Then three spec plans to take it to that floor: **Best plan** (one spec at a time, the biggest drain next, so the fewest specs, using the party's own spec weapons and spec energy), **Everyone specs at once** (every member specs together each round, with the number of rounds), and **Fewest possible** (Elder maul specs and a BGS, to compare with ideal gear). Plans assume every spec hits, and end with the BGS damage still needed. **Who has what** lists which members carry each spec weapon.
+  - **Stats:** every stat in the monster data: hitpoints, levels, attack speed and styles, max hits, weakness and all defence bonuses.
+
+## Defence plans
+
+- **Weapons counted:** Elder maul (35% of current defence), Dragon warhammer (30%), Accursed sceptre (down to 15% below base, once), Emberlight and Arclight/Darklight (5% of base, more on demons) and the Bandos godsword (its damage). They are the same drain rules the live defence tracking uses. Every one costs half the spec bar.
+- **Gear and energy:** read from the party's inventories, worn items and spec energy, the same data as Party info; solo, from your own.
+- **Floors:** bosses that can't be drained below a level (Nex 250, for example) stop there.
 
 ## Tile pack sharing
 
@@ -200,6 +218,7 @@ gradlew build   # compile, checkstyle and tests
 - `defence`: the defence tracker (`DefenceModule`), from Better Party Defence.
 - `metronome`: the tick metronome (`MetronomeModule`), from Visual Metronome.
 - `pings`: party pings (`PingModule`), from Better Pings.
+- `targets`: the Targets tab (`TargetsModule`): `MonsterData` (monster stats), `PartyGear` (spec weapons), and the 3D model renderer in `targets.render`, from Model Popout.
 - `tiles`: tile pack sharing and party tiles (`TileModule`, `PartyTiles`); `TilePacksSource` reads the Tile Packs plugin's data, and `SharedTilesOverlay` is ported from it.
 
 Each feature is a `PartybaseModule`: a Guice singleton that `PartybasePlugin` starts and registers on the event bus, then stops in reverse order. `PartyLink` starts before the modules and stops after them. All settings live in `PartybaseConfig`. Party messages are named `Partybase*`.
@@ -219,6 +238,6 @@ Because Partybase can connect to a server RuneLite doesn't run, its Plugin Hub e
 
 ## Credits and licences
 
-Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955), Better Pings (ocean) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
+Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955), Better Pings (ocean), Model Popout (sfahey) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
 
-Better Party Defence includes code derived from OSParty; see `LICENSE-OSPARTY.txt` and `ATTRIBUTION-better-party-defence.md`. GoldenDPS's boss list comes from RuneLite's DPS Counter plugin. Its monster stats (`npc_stats.tsv`) come from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki) (CC BY-NC-SA 3.0).
+Better Party Defence includes code derived from OSParty; see `LICENSE-OSPARTY.txt` and `ATTRIBUTION-better-party-defence.md`. GoldenDPS's boss list comes from RuneLite's DPS Counter plugin. The Targets tab's monster stats (`monsterdata.csv`) come from the Monster Stats plugin (Koitere, BSD 2-Clause), also built from Old School RuneScape Wiki data. GoldenDPS's monster stats (`npc_stats.tsv`) come from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki) (CC BY-NC-SA 3.0).

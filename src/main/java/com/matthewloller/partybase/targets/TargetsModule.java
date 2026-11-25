@@ -1,0 +1,292 @@
+/*
+ * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.matthewloller.partybase.targets;
+
+import com.matthewloller.partybase.PartybaseModule;
+import com.matthewloller.partybase.PartybasePlugin;
+import com.matthewloller.partybase.dps.DpsModule;
+import com.matthewloller.partybase.dps.model.DefencePlanner;
+import com.matthewloller.partybase.dps.model.NpcStats;
+import com.matthewloller.partybase.dps.model.TargetMeters;
+import com.matthewloller.partybase.party.PartyLink;
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import javax.inject.Inject;
+import javax.inject.Singleton;
+import javax.swing.ImageIcon;
+import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
+import net.runelite.api.Client;
+import net.runelite.api.events.ClientTick;
+import net.runelite.api.events.GameTick;
+import net.runelite.client.eventbus.Subscribe;
+
+/**
+ * The Targets tab: the party's targets as cards (marked NPCs, the leader's current target, and the other monsters
+ * of the fight, which covers fights with several bosses at once). The tab opens on the newest of the latest mark
+ * and the leader's target; clicking a card focuses it. The focused target's 3D model is drawn at the top.
+ */
+@Singleton
+public class TargetsModule implements PartybaseModule
+{
+	/** Cards shown at most. */
+	static final int MAX_CARDS = 12;
+	/** Model copies per second while the tab is shown. */
+	private static final int MODEL_FPS = 20;
+
+	/** Everything one card shows, built on the client thread. */
+	static final class Card
+	{
+		String key;
+		int npcId;
+		String name;
+		ImageIcon icon;
+		Color color;
+		boolean marked;
+		boolean leaders;
+		MonsterData.Monster stats;
+		int defenceBase = -1;
+		int defenceNow = -1;
+		int floor;
+		DefencePlanner.Plan best;
+		DefencePlanner.Plan allAtOnce;
+		DefencePlanner.Plan fewest;
+		Map<DefencePlanner.Weapon, List<String>> carriers = new LinkedHashMap<>();
+		List<TargetMeters.Meter> meters = new ArrayList<>();
+	}
+
+	@Inject
+	private Client client;
+
+	@Inject
+	private DpsModule dps;
+
+	@Inject
+	private PartyLink partyLink;
+
+	private PartybasePlugin plugin;
+	private MonsterData monsters;
+	private TargetModelCapture capture;
+	private TargetsPanel panel;
+	private volatile boolean shown;
+	/** The focused card; changed by a click, or when a newer mark or leader target appears. */
+	private volatile String focus;
+	private volatile boolean refreshPending;
+	private String lastAuto;
+	private long lastCaptureNanos;
+	private final Map<String, Card> lastCards = new LinkedHashMap<>();
+
+	@Override
+	public void startUp(PartybasePlugin plugin)
+	{
+		this.plugin = plugin;
+		monsters = MonsterData.load();
+		capture = new TargetModelCapture(client);
+		panel = new TargetsPanel(this);
+	}
+
+	@Override
+	public void shutDown()
+	{
+		shown = false;
+		if (panel != null)
+		{
+			panel.shutDown();
+		}
+		panel = null;
+		capture = null;
+		lastCards.clear();
+	}
+
+	/** The Targets tab; null while stopped. */
+	public JComponent getPanel()
+	{
+		return panel;
+	}
+
+	/** The tab came on or went off screen. Swing thread. */
+	public void setPanelVisible(boolean visible)
+	{
+		shown = visible;
+		if (visible)
+		{
+			refreshSoon();
+		}
+	}
+
+	/** A card was clicked. Swing thread. */
+	void focus(String key)
+	{
+		focus = key;
+	}
+
+	/** The focused card's target key, or null. */
+	String focusKey()
+	{
+		return focus;
+	}
+
+	/** Rebuilds the cards on the next client tick, after a click or when the tab opens. */
+	void refreshSoon()
+	{
+		refreshPending = true;
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick e)
+	{
+		if (!shown || panel == null || client.getTickCount() % 2 != 0)
+		{
+			return;
+		}
+		refresh();
+	}
+
+	private void refresh()
+	{
+		refreshPending = false;
+		List<Card> cards = buildCards();
+		TargetsPanel p = panel;
+		String f = focus;
+		SwingUtilities.invokeLater(() -> p.update(cards, f));
+	}
+
+	/** Copies the focused target's model a few times a second while the tab is shown. */
+	@Subscribe
+	public void onClientTick(ClientTick e)
+	{
+		if (!shown || panel == null || capture == null)
+		{
+			return;
+		}
+		if (refreshPending)
+		{
+			refresh();
+		}
+		long now = System.nanoTime();
+		if (now - lastCaptureNanos < 1_000_000_000L / MODEL_FPS)
+		{
+			return;
+		}
+		lastCaptureNanos = now;
+		String key = focus;
+		Card card = key == null ? null : lastCards.get(key);
+		TargetModelCapture.Frame frame = card == null ? null : capture.capture(card.key, card.npcId, card.name);
+		TargetsPanel p = panel;
+		SwingUtilities.invokeLater(() -> p.showModel(key, frame));
+	}
+
+	/** Client thread. */
+	List<Card> buildCards()
+	{
+		long now = System.currentTimeMillis();
+		Map<String, Card> cards = new LinkedHashMap<>();
+		List<DpsModule.TargetRef> marked = dps.markedTargets();
+		DpsModule.TargetRef leader = dps.leaderTarget();
+
+		// the tab opens on whichever is newer: the latest mark or the leader's target
+		DpsModule.TargetRef auto = marked.isEmpty() ? leader
+			: leader == null || marked.get(0).atMs >= leader.atMs ? marked.get(0) : leader;
+		String autoKey = auto == null ? null : auto.key;
+		if (autoKey != null && !autoKey.equals(lastAuto))
+		{
+			focus = autoKey;
+		}
+		lastAuto = autoKey;
+
+		for (DpsModule.TargetRef r : marked)
+		{
+			card(cards, r).marked = true;
+		}
+		if (leader != null)
+		{
+			card(cards, leader).leaders = true;
+		}
+		for (DpsModule.TargetRef r : dps.fightTargets(MAX_CARDS))
+		{
+			card(cards, r);
+		}
+		List<DefencePlanner.Member> party = partyLink.isInParty()
+			? PartyGear.fromParty(plugin.getPartyMembers().values()) : PartyGear.fromClient(client);
+		List<Card> out = new ArrayList<>();
+		for (Card c : cards.values())
+		{
+			if (out.size() >= MAX_CARDS)
+			{
+				break;
+			}
+			fill(c, party, now);
+			out.add(c);
+		}
+		if (focus == null && !out.isEmpty())
+		{
+			focus = out.get(0).key;
+		}
+		lastCards.clear();
+		out.forEach(c -> lastCards.put(c.key, c));
+		return out;
+	}
+
+	private static Card card(Map<String, Card> cards, DpsModule.TargetRef r)
+	{
+		Card c = cards.get(r.key);
+		if (c == null)
+		{
+			c = new Card();
+			c.key = r.key;
+			c.npcId = r.npcId;
+			c.name = r.name == null ? "Unknown" : r.name;
+			cards.put(r.key, c);
+		}
+		if (c.icon == null && r.icon != null)
+		{
+			c.icon = r.icon;
+			c.color = r.color;
+		}
+		return c;
+	}
+
+	private void fill(Card c, List<DefencePlanner.Member> party, long now)
+	{
+		c.stats = monsters.get(c.npcId);
+		NpcStats.Npc npc = dps.npcStats(c.npcId, c.name);
+		if (npc != null)
+		{
+			c.defenceBase = npc.defence;
+			c.floor = npc.defenceFloor();
+			int lowered = dps.loweredDefence(c.key);
+			c.defenceNow = lowered >= 0 ? lowered : npc.defence;
+			DefencePlanner planner = new DefencePlanner(c.name, npc.defence, npc.is("demon"), c.floor);
+			c.best = planner.best(c.defenceNow, party);
+			c.allAtOnce = planner.allAtOnce(c.defenceNow, party);
+			c.fewest = planner.fewestPossible(c.defenceNow);
+			c.carriers = DefencePlanner.carriers(party);
+		}
+		c.meters = dps.meters(c.key, now);
+	}
+}
