@@ -27,6 +27,8 @@ package com.matthewloller.partybase.tiles;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,6 +59,8 @@ class TilesPanel extends JPanel
 {
 	private static final Color GOLD = new Color(255, 196, 0);
 	private static final int MAX_RESULTS = 30;
+	/** Width that wrapped notes break at: the sidebar less the tab's and the rows' borders and the scroll bar. */
+	private static final int TEXT_WIDTH = 170;
 
 	private final TileModule tiles;
 	private final JPanel sessionList = new JPanel();
@@ -90,6 +94,7 @@ class TilesPanel extends JPanel
 			}
 		});
 		shareAll.addActionListener(e -> shareAllChosen());
+		search.setMaximumSize(new Dimension(Integer.MAX_VALUE, search.getPreferredSize().height));
 		search.setToolTipText("Type part of a pack's name, for example \"hydra\" or \"sepulchre\"");
 		search.getDocument().addDocumentListener(new DocumentListener()
 		{
@@ -113,7 +118,7 @@ class TilesPanel extends JPanel
 		});
 
 		add(heading("This party"));
-		add(small("Cleared when you leave or switch parties", ColorScheme.LIGHT_GRAY_COLOR));
+		add(note("Cleared when you leave or switch parties."));
 		add(Box.createVerticalStrut(4));
 		add(sessionList);
 		add(Box.createVerticalStrut(4));
@@ -149,7 +154,7 @@ class TilesPanel extends JPanel
 		}
 		all = byId;
 		status.setText(!tiles.isTilePacksInstalled()
-			? "<html>Tile Packs is not installed: only packs saved in its settings can be found.</html>"
+			? wrap("Tile Packs is not installed: only packs saved in its settings can be found.")
 			: all.size() + " packs in Tile Packs");
 		listChosen();
 		listResults();
@@ -254,8 +259,7 @@ class TilesPanel extends JPanel
 		}
 		if (count == 0)
 		{
-			addRow(chosenList, small("<html>Your list is empty: look up packs below and press + to add them.</html>",
-				ColorScheme.LIGHT_GRAY_COLOR));
+			addRow(chosenList, note("Your list is empty: look up packs below and press + to add them."));
 		}
 		shareAll.setText("Share all (" + count + ")");
 		shareAll.setEnabled(inParty && count > 0);
@@ -302,8 +306,7 @@ class TilesPanel extends JPanel
 			{
 				if (shown++ >= MAX_RESULTS)
 				{
-					addRow(resultList, small((matches.size() - MAX_RESULTS) + " more: type more of the name",
-						ColorScheme.LIGHT_GRAY_COLOR));
+					addRow(resultList, note((matches.size() - MAX_RESULTS) + " more: type more of the name."));
 					break;
 				}
 				boolean added = chosen.contains(pack.id);
@@ -321,7 +324,7 @@ class TilesPanel extends JPanel
 			}
 			if (matches.isEmpty())
 			{
-				addRow(resultList, small("No pack matches \"" + q + "\".", ColorScheme.LIGHT_GRAY_COLOR));
+				addRow(resultList, note("No pack matches \"" + q + "\"."));
 			}
 		}
 		resultList.revalidate();
@@ -347,24 +350,37 @@ class TilesPanel extends JPanel
 		list.add(Box.createVerticalStrut(2));
 	}
 
-	/** A row: main part, an optional grey note under it, and buttons on the right. */
+	/**
+	 * A row. With one button and no note it is one line: the main part, cut off with "..." when it is long, and the
+	 * button on the right. Otherwise the main part gets the full first line and the second line has the grey note on
+	 * the left and the buttons on the right, so a long pack name never pushes the buttons off the pane.
+	 */
 	private static JComponent row(JComponent main, String note, JButton... buttons)
 	{
-		JPanel right = new JPanel(new GridLayout(1, 0, 2, 0));
+		JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
 		right.setOpaque(false);
 		for (JButton b : buttons)
 		{
 			right.add(b);
 		}
-		JPanel row = new JPanel(new BorderLayout(4, 0));
+		JPanel row = new JPanel(new BorderLayout(4, 2));
 		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		row.setBorder(new EmptyBorder(2, 4, 2, 4));
-		row.add(main, BorderLayout.CENTER);
+		row.setBorder(new EmptyBorder(3, 4, 3, 4));
+		if (note == null && buttons.length <= 1)
+		{
+			row.add(main, BorderLayout.CENTER);
+			row.add(right, BorderLayout.EAST);
+			return row;
+		}
+		JPanel second = new JPanel(new BorderLayout(4, 0));
+		second.setOpaque(false);
 		if (note != null)
 		{
-			row.add(small(note, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.SOUTH);
+			second.add(small(note, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
 		}
-		row.add(right, BorderLayout.EAST);
+		second.add(right, BorderLayout.EAST);
+		row.add(main, BorderLayout.NORTH);
+		row.add(second, BorderLayout.SOUTH);
 		return row;
 	}
 
@@ -399,6 +415,17 @@ class TilesPanel extends JPanel
 		l.setFont(FontManager.getRunescapeSmallFont());
 		l.setForeground(color);
 		return l;
+	}
+
+	/** Grey text that wraps to the pane's width. */
+	private static JLabel note(String text)
+	{
+		return small(wrap(text), ColorScheme.LIGHT_GRAY_COLOR);
+	}
+
+	private static String wrap(String text)
+	{
+		return "<html><body style='width:" + TEXT_WIDTH + "px'>" + text.replace("<", "&lt;") + "</body></html>";
 	}
 
 	private static JButton button(String text, String tip)

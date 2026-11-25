@@ -136,7 +136,7 @@ public final class TextureSet
 		return id >= 0 && id < byId.length ? byId[id] : null;
 	}
 
-	boolean animated()
+	public boolean animated()
 	{
 		for (Pixels pixels : textures.values())
 			if (pixels.moving)

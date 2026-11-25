@@ -74,6 +74,9 @@ class TilePacksSource
 	private final PluginManager pluginManager;
 	private final ConfigManager configManager;
 	private final Gson gson;
+	/** The built-in packs, read once per installed Tile Packs plugin (its file only changes when it updates). */
+	private Plugin cachedFor;
+	private Map<Integer, Record> cachedBuiltIns = Collections.emptyMap();
 
 	@Inject
 	TilePacksSource(PluginManager pluginManager, ConfigManager configManager, Gson gson)
@@ -154,13 +157,24 @@ class TilePacksSource
 		return null;
 	}
 
-	private Map<Integer, Record> builtInPacks()
+	private synchronized Map<Integer, Record> builtInPacks()
 	{
 		Plugin plugin = tilePacksPlugin();
 		if (plugin == null)
 		{
 			return Collections.emptyMap();
 		}
+		if (plugin != cachedFor)
+		{
+			cachedBuiltIns = readBuiltIns(plugin);
+			cachedFor = plugin;
+		}
+		// packs() copies the map before putting saved records in it
+		return cachedBuiltIns;
+	}
+
+	private Map<Integer, Record> readBuiltIns(Plugin plugin)
+	{
 		// the file sits next to the plugin class; Gson reads its // comments
 		try (InputStream in = plugin.getClass().getResourceAsStream("tilePacks.jsonc"))
 		{

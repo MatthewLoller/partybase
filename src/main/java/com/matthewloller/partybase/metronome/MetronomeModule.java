@@ -86,10 +86,15 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 	@Inject
 	private Injector injector;
 
-	/** A leader sync was applied this recently: you are following the leader. */
-	private static final long FOLLOWING_MS = 3000;
+	/** The leader resends at least this often (6 seconds). */
+	static final int RESYNC_TICKS = 10;
+
+	/** A leader sync was applied this recently (they come at least every RESYNC_TICKS): you are following. */
+	private static final long FOLLOWING_MS = RESYNC_TICKS * 600L + 2_000;
 
 	private Overlay[] overlays = new Overlay[0];
+	private PartybaseMetronomeSync lastSent;
+	private int ticksSinceSent;
 	private MetronomePanel panel;
 	private volatile long lastSyncMs;
 	private boolean shown;
@@ -166,6 +171,7 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 		}
 		panel = null;
 		lastSyncMs = 0;
+		lastSent = null;
 	}
 
 	// ---- the Metronome tab (Swing thread) ----
@@ -270,8 +276,31 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 		// the leader shares its metronome while it shows one and someone could follow
 		if (config.metronomeEnabled() && dps.youLead() && partyLink.getMembers().size() > 1)
 		{
-			partyLink.send(syncMessage());
+			PartybaseMetronomeSync msg = syncMessage();
+			if (shouldSend(msg))
+			{
+				partyLink.send(msg);
+			}
 		}
+	}
+
+	/**
+	 * Followers count ticks themselves between syncs, so the leader only sends when a cycle starts, when its settings
+	 * change, and every RESYNC_TICKS ticks to correct drift (a follower who joined late, or missed a message).
+	 */
+	boolean shouldSend(PartybaseMetronomeSync msg)
+	{
+		boolean settingsChanged = lastSent == null || msg.tickCount != lastSent.tickCount
+			|| msg.tickCount2 != lastSent.tickCount2 || msg.tickCount3 != lastSent.tickCount3
+			|| msg.colorCycle != lastSent.colorCycle;
+		boolean cycleStart = msg.tickCounter == 1;
+		if (settingsChanged || cycleStart || ++ticksSinceSent >= RESYNC_TICKS)
+		{
+			lastSent = msg;
+			ticksSinceSent = 0;
+			return true;
+		}
+		return false;
 	}
 
 	PartybaseMetronomeSync syncMessage()
@@ -405,6 +434,8 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 			tickCounter = resetValue;
 			setCurrentColorByColorIndex(currentColorIndex);
 
+			// the party should see a reset straight away
+			lastSent = null;
 			tickCounter2 = (config.tickResetStartTick() >= config.tickCount2()) ? 0 : config.tickResetStartTick();
 			tickCounter3 = (config.tickResetStartTick() >= config.tickCount3()) ? 0 : config.tickResetStartTick();
 		}

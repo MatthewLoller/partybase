@@ -109,6 +109,30 @@ public class MetronomeSyncTest
 		assertEquals("sync turned off", false, module.isFollowingLeader());
 	}
 
+	@Test
+	public void theLeaderSendsOnCycleStartsChangesAndEveryTenTicks()
+	{
+		PartybaseMetronomeSync m = sync(1);
+		assertEquals("first one always goes", true, module.shouldSend(m));
+		int sent = 0;
+		for (int tick = 1; tick <= 40; tick++)
+		{
+			PartybaseMetronomeSync next = sync(1);
+			// a 20-tick cycle: counter 1 only at ticks 1 and 21
+			next.tickCounter = (tick - 1) % 20 + 1;
+			if (module.shouldSend(next))
+			{
+				sent++;
+			}
+		}
+		assertEquals("2 cycle starts + resyncs every 10 ticks, instead of 40", 4, sent);
+
+		PartybaseMetronomeSync changed = sync(1);
+		changed.tickCounter = 7;
+		changed.tickCount = 9;
+		assertEquals("a settings change goes at once", true, module.shouldSend(changed));
+	}
+
 	private static PartybaseMetronomeSync sync(long from)
 	{
 		PartybaseMetronomeSync m = new PartybaseMetronomeSync();

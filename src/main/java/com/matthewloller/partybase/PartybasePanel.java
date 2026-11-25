@@ -33,7 +33,9 @@ import com.matthewloller.partybase.ui.PlayerPanel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
@@ -52,6 +54,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.Scrollable;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import lombok.Getter;
@@ -155,7 +158,7 @@ class PartybasePanel extends PluginPanel
 		cards.add(partyCard, TAB_PARTY);
 		cards.add(dpsScroll, TAB_DPS);
 
-		final JPanel tilesWrap = new JPanel(new BorderLayout());
+		final JPanel tilesWrap = new ViewportWidthPanel();
 		tilesWrap.add(plugin.getTiles().getPanel(), BorderLayout.NORTH);
 		final JScrollPane tilesScroll = new JScrollPane(tilesWrap);
 		tilesScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -461,5 +464,47 @@ class PartybasePanel extends PluginPanel
 	public void updateDisplayPlayerWorlds()
 	{
 		playerPanelMap.values().forEach(PlayerPanel::updateDisplayPlayerWorlds);
+	}
+
+	/**
+	 * A scroll pane view as wide as the scroll pane, never wider, so long rows shrink (and labels cut off with
+	 * "...") instead of running past the sidebar's right edge.
+	 */
+	private static final class ViewportWidthPanel extends JPanel implements Scrollable
+	{
+		ViewportWidthPanel()
+		{
+			super(new BorderLayout());
+		}
+
+		@Override
+		public Dimension getPreferredScrollableViewportSize()
+		{
+			return getPreferredSize();
+		}
+
+		@Override
+		public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction)
+		{
+			return 16;
+		}
+
+		@Override
+		public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction)
+		{
+			return visible.height;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportWidth()
+		{
+			return true;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportHeight()
+		{
+			return false;
+		}
 	}
 }

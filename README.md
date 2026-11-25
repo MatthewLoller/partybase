@@ -1,6 +1,6 @@
 # Partybase
 
-An all-in-one RuneLite party plugin. It combines three Plugin Hub plugins into one sidebar and one set of settings:
+An all-in-one RuneLite party plugin. It combines these Plugin Hub plugins into one sidebar and one set of settings:
 
 - [Party Panel](https://github.com/TheStonedTurtle/party-panel) by TheStonedTurtle: party member info.
 - [GoldenDPS](https://github.com/tjeerocka/goldendps) by tjeerocka: damage, DPS and healing meter.
@@ -13,6 +13,33 @@ It also shares tile packs from [Tile Packs](https://github.com/TrevorMDev/tile-p
 On top of those, Partybase adds a party timer, a party leader, and leader-marked targets.
 
 Everyone in the party needs Partybase. It uses its own party message types, so it does not exchange data with people running the original plugins.
+
+## Plugins it replaces
+
+Turn these off when you run Partybase. Partybase has their features built in, so running both gives you two of everything (two DPS meters, two defence labels, two metronomes, two ping wheels):
+
+| Plugin | Replaced by |
+| --- | --- |
+| Party Panel (Plugin Hub) | Party info tab |
+| GoldenDPS (Plugin Hub) | DPS meter and DPS tab |
+| Better Party Defence (Plugin Hub) | Defence tracker |
+| Visual Metronome (Plugin Hub) | Metronome tab |
+| Better Pings (Plugin Hub) | Pings |
+| DPS Counter (built into RuneLite) | DPS meter, which uses DPS Counter's boss list |
+
+These overlap in part. Keep them if you use the parts Partybase doesn't cover:
+
+| Plugin | What Partybase covers | Why you might keep it |
+| --- | --- | --- |
+| Special Attack Counter (built into RuneLite) | The defence tracker shares specs itself | Partybase reads specs from members who still run it, so mixed parties work either way |
+| Model Popout (Plugin Hub) | The Targets tab draws the focused target's 3D model | Popping out models of anything else |
+| Monster Stats (Plugin Hub) | Each Targets card lists the monster's stats | Stats for monsters you aren't fighting |
+
+Keep these; Partybase works with them rather than replacing them:
+
+- **Tile Packs:** Partybase reads your packs from it to share them, and **Save** writes packs into it. Party members who only receive packs don't need it.
+- **RuneLite's Party plugin:** Partybase uses RuneLite's party connection unless you set a custom server, and the optional vanilla fallback ping is RuneLite's own.
+- **Ground Markers and NPC Indicators:** your own markers. Partybase's party tiles and marked targets are shared ones set by the leader.
 
 ## Sidebar
 
@@ -67,7 +94,8 @@ The party's targets, each as a card, with the focused one's 3D model at the top.
 
 - **Which targets:** marked monsters (newest first), the monster the leader is attacking, then the other monsters of the current fight (bosses first, then the most recently hit), up to 12. Fights with several bosses at once, like the Dagannoth Kings, get a card per boss.
 - **Which one is focused:** the tab opens on whichever is newer, the latest mark or the leader's current target, and moves when either changes. Click a card to focus it and open it; click the focused card to fold it.
-- **3D model:** the focused monster, drawn in the sidebar with Model Popout's renderer. While it is on screen the model is live and animated; otherwise it is built still from the monster's game definition. Drag to turn it, scroll to zoom. It only draws while the tab is open, at up to 20 frames a second.
+- **Removing a card:** **x** on a card takes it off the tab. If it is marked and you lead (or play solo), it is also unmarked for the party. A removed card comes back when the monster is marked or hit again, so a monster you are still attacking stays.
+- **3D model:** the focused monster, drawn in the sidebar with Model Popout's renderer. While it is on screen the model is live and animated; otherwise it is built still from the monster's game definition. Drag to turn it, scroll to zoom. It only draws while the tab is open, at up to 20 frames a second, and only when the pose has changed; a still model is drawn once.
 - **Each card shows:**
   - **DPS:** the monster's meters in the current (or last) fight, one per phase, with each player's damage, DPS and share.
   - **Defence:** its defence now and at full, and the lowest it can go. Then three spec plans to take it to that floor: **Best plan** (one spec at a time, the biggest drain next, so the fewest specs, using the party's own spec weapons and spec energy), **Everyone specs at once** (every member specs together each round, with the number of rounds), and **Fewest possible** (Elder maul specs and a BGS, to compare with ideal gear). Plans assume every spec hits, and end with the BGS damage still needed. **Who has what** lists which members carry each spec weapon.
@@ -104,7 +132,7 @@ The leader can mark and label tiles for the whole party, like RuneLite's Ground 
 The Visual Metronome plugin is built in: a box, tile, number or mouse-following cue every game tick, with up to three cycles, colours and hotkeys. Turn it on in the Metronome tab or with **Metronome > Show metronome** in the settings, and pick the ticks per cycle in the tab. If you use it here, turn off the standalone Visual Metronome plugin.
 
 - **Following the leader:** with **Sync with party leader** on (the default), your metronome follows the leader's tick position, tick counts and number of colours. This replaces Visual Metronome's typed-in sync target.
-- **The leader's side:** the leader's client sends its metronome every game tick while it shows one and the party has someone else in it. The leader's own metronome is never changed.
+- **The leader's side:** while the leader shows a metronome and the party has someone else in it, the leader's client sends its metronome when a cycle starts, when its settings change or it is reset, and at least every 10 ticks. Followers count the ticks in between themselves. The leader's own metronome is never changed.
 - **Servers:** sync goes through Partybase's party connection, so it works on RuneLite's party server and on a custom server.
 
 ## Pings
@@ -123,8 +151,8 @@ League of Legends style pings for the party (from Better Pings).
 - **Marking:** the leader shift right-clicks a monster and chooses **Mark target**. Clicking it uses the next free icon. Its submenu picks one of eight: Star, Circle, Diamond, Triangle, Moon, Square, Cross or Skull. You can mark several monsters at once. Solo players can mark targets too.
 - **What a mark does:** each marked monster gets an outline in its icon colour and the icon above its head. Every member's Partybase treats it as a boss, so the boss meter follows it. When all marked monsters are dead, the fight ends and the leader sends the boss report.
 - **Per-target meters:** every monster the party hits gets a meter in Target DPS, marked or not; marked ones show their icon there.
-- **Changing marks:** shift right-click a marked monster to change its icon or unmark it. The DPS tab has a remove button per mark and a Clear all button.
-- **When marks go away:** a mark is removed when its monster dies or despawns. All marks are cleared when you leave or switch parties. Members who join later receive the current marks from the leader.
+- **Changing marks:** shift right-click a marked monster to change its icon or choose **Unmark target**. The DPS tab has a remove button per mark and a Clear all button, and the **x** on a Targets card unmarks it too.
+- **When marks go away:** a mark is removed when its monster dies, or when the leader removes it. Walking out of a monster's range keeps its mark: the outline and icon come back when it is in view again, and it can still be unmarked. If the game reuses that monster's slot for a different monster, the mark is dropped. All marks are cleared when you leave or switch parties. Members who join later receive the current marks from the leader.
 
 ## Defence tracker
 
@@ -181,7 +209,7 @@ All party data goes through a party server: RuneLite's, or your own relay server
 | `PartybaseTilePack` | A shared tile pack, in parts |
 | `PartybaseTilePackRemove` | Unshare a pack, or (leader) clear every shared pack |
 | `PartybasePartyTiles` | The leader's party tiles: set, put, remove or clear |
-| `PartybaseMetronomeSync` | The leader's metronome, every game tick while it shows one |
+| `PartybaseMetronomeSync` | The leader's metronome: on each cycle start, setting change or reset, and every 10 ticks |
 | `PartybasePing` | A ping: its type and tile |
 | `SpecialCounterUpdate` | Defence-draining specs, in RuneLite's Special Attack Counter format |
 | `PartyChatMessage` | Fight and boss reports, shown as party chat |
@@ -190,6 +218,10 @@ All party data goes through a party server: RuneLite's, or your own relay server
 On a relay server, each message is wrapped as `{"t":"<type>","d":{...}}`. The server forwards it unchanged.
 
 RuneLite parties have no leader role. Each client works out the leader from Partybase's messages, and only accepts marks and kicks from that leader. Anyone with the passphrase can join, so share it only with your party.
+
+## Network use
+
+Partybase makes no web requests. It never calls the OSRS Wiki or any other website: monster stats, NPC data and icons are bundled with the plugin or come from the game itself (3D models from the game cache). Its only connection is the party connection: RuneLite's party server, or your own relay server when one is set.
 
 ## Data
 

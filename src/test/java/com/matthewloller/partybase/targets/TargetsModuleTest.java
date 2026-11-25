@@ -26,7 +26,6 @@ package com.matthewloller.partybase.targets;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -59,7 +58,7 @@ public class TargetsModuleTest
 		when(party.isInParty()).thenReturn(false);
 		when(dps.markedTargets()).thenReturn(Collections.emptyList());
 		when(dps.fightTargets(anyInt())).thenReturn(Collections.emptyList());
-		when(dps.meters(any(), anyLong())).thenReturn(Collections.emptyList());
+		when(dps.metersByTarget(anyLong())).thenReturn(Collections.emptyMap());
 		set("client", mock(Client.class));
 		set("dps", dps);
 		set("partyLink", party);

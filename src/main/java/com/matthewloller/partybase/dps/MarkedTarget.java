@@ -34,7 +34,8 @@ import javax.inject.Singleton;
 /**
  * The NPCs the party leader marked (shift right-click, "Mark target"), each with an icon. Marked NPCs count as
  * bosses, so the boss meter follows them and the fight ends (and the leader's boss report goes out) once all of
- * them are dead. A mark is removed when its NPC dies or despawns; all marks go when the party changes.
+ * them are dead. A mark is removed when its NPC dies, or by hand; an NPC that walks out of range keeps its mark.
+ * All marks go when the party changes.
  * Written on the client thread; the overlay and panel read snapshots.
  */
 @Singleton

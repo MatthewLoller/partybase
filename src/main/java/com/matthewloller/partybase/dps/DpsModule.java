@@ -88,6 +88,7 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.NpcDespawned;
+import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.ProjectileMoved;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.InventoryID;
@@ -394,7 +395,8 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		NPC npc = e.getNpc();
 		String key = TargetMatcher.key(client.getWorld(), npc.getIndex());
 		defence.remove(key);
-		MarkedTarget.Mark mark = marked.remove(key);
+		// an NPC also despawns when you walk out of its range; its mark stays so the outline comes back with it
+		MarkedTarget.Mark mark = npc.isDead() ? marked.remove(key) : null;
 		boolean wasMarked = mark != null;
 		if (wasMarked && npc.isDead())
 		{
@@ -545,6 +547,20 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	{
 		storage.fightEnded(fight);
 		reports.fightEnded(fight, client.getTickCount());
+	}
+
+	/** A marked NPC that walked out of range keeps its mark; drop it if its index now belongs to another monster. */
+	@Subscribe
+	public void onNpcSpawned(NpcSpawned e)
+	{
+		NPC npc = e.getNpc();
+		String key = TargetMatcher.key(client.getWorld(), npc.getIndex());
+		MarkedTarget.Mark mark = marked.get(key);
+		if (mark != null && mark.npcId != npc.getId() && !mark.name.equals(Names.clean(npc.getName())))
+		{
+			marked.remove(key);
+			updatePanel();
+		}
 	}
 
 	/** Shift right-click on an NPC: the leader (or a solo player) can mark it as the party's target. */
@@ -737,8 +753,8 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		});
 	}
 
-	/** Removes one mark, or all with null (DPS tab buttons). */
-	void clearMark(String key)
+	/** Removes one mark, or all with null (DPS tab buttons, the Targets tab's x). Any thread. */
+	public void clearMark(String key)
 	{
 		clientThread.invoke(() ->
 		{
@@ -857,6 +873,22 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	{
 		MarkedTarget.Mark m = marked.get(key);
 		return new TargetRef(key, npcId, name, atMs, m == null ? null : m.icon.image(14), m == null ? null : m.icon.getColor());
+	}
+
+	/** Every NPC's meters (one per phase) in the running or last fight, by target key, newest first. */
+	public Map<String, List<TargetMeters.Meter>> metersByTarget(long now)
+	{
+		Fight running = tracker.getCurrent();
+		Fight fight = running != null ? running : tracker.getDisplayFight();
+		Map<String, List<TargetMeters.Meter>> out = new HashMap<>();
+		if (fight != null)
+		{
+			for (TargetMeters.Meter m : TargetMeters.ofFight(fight, running != null, now))
+			{
+				out.computeIfAbsent(m.key, k -> new ArrayList<>()).add(m);
+			}
+		}
+		return out;
 	}
 
 	/** This NPC's meters (one per phase) in the running or last fight, newest first. */

@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.ImageIcon;
@@ -68,6 +69,8 @@ public class TargetsModule implements PartybaseModule
 		ImageIcon icon;
 		Color color;
 		boolean marked;
+		/** Removing the card also unmarks it, for the party: it is marked and you lead (or play solo). */
+		boolean unmarks;
 		boolean leaders;
 		MonsterData.Monster stats;
 		int defenceBase = -1;
@@ -100,6 +103,8 @@ public class TargetsModule implements PartybaseModule
 	private String lastAuto;
 	private long lastCaptureNanos;
 	private final Map<String, Card> lastCards = new LinkedHashMap<>();
+	/** Cards removed by hand, with when; one comes back when it is marked or hit after that. */
+	private final Map<String, Long> removed = new ConcurrentHashMap<>();
 
 	@Override
 	public void startUp(PartybasePlugin plugin)
@@ -121,6 +126,7 @@ public class TargetsModule implements PartybaseModule
 		panel = null;
 		capture = null;
 		lastCards.clear();
+		removed.clear();
 	}
 
 	/** The Targets tab; null while stopped. */
@@ -143,6 +149,24 @@ public class TargetsModule implements PartybaseModule
 	void focus(String key)
 	{
 		focus = key;
+	}
+
+	/**
+	 * The card's x was clicked: the card leaves the tab until its monster is marked or hit again, and a mark you may
+	 * change is removed too. Swing thread.
+	 */
+	void remove(Card c)
+	{
+		removed.put(c.key, System.currentTimeMillis());
+		if (c.unmarks)
+		{
+			dps.clearMark(c.key);
+		}
+		if (c.key.equals(focus))
+		{
+			focus = null;
+		}
+		refreshSoon();
 	}
 
 	/** The focused card's target key, or null. */
@@ -197,6 +221,10 @@ public class TargetsModule implements PartybaseModule
 		String key = focus;
 		Card card = key == null ? null : lastCards.get(key);
 		TargetModelCapture.Frame frame = card == null ? null : capture.capture(card.key, card.npcId, card.name);
+		if (frame == TargetModelCapture.UNCHANGED)
+		{
+			return;
+		}
 		TargetsPanel p = panel;
 		SwingUtilities.invokeLater(() -> p.showModel(key, frame));
 	}
@@ -206,8 +234,12 @@ public class TargetsModule implements PartybaseModule
 	{
 		long now = System.currentTimeMillis();
 		Map<String, Card> cards = new LinkedHashMap<>();
-		List<DpsModule.TargetRef> marked = dps.markedTargets();
+		List<DpsModule.TargetRef> marked = shown(dps.markedTargets());
 		DpsModule.TargetRef leader = dps.leaderTarget();
+		if (leader != null && !shown(leader))
+		{
+			leader = null;
+		}
 
 		// the tab opens on whichever is newer: the latest mark or the leader's target
 		DpsModule.TargetRef auto = marked.isEmpty() ? leader
@@ -219,20 +251,25 @@ public class TargetsModule implements PartybaseModule
 		}
 		lastAuto = autoKey;
 
+		boolean canMark = dps.canMark();
 		for (DpsModule.TargetRef r : marked)
 		{
-			card(cards, r).marked = true;
+			Card c = card(cards, r);
+			c.marked = true;
+			c.unmarks = canMark && r.icon != null;
 		}
 		if (leader != null)
 		{
 			card(cards, leader).leaders = true;
 		}
-		for (DpsModule.TargetRef r : dps.fightTargets(MAX_CARDS))
+		for (DpsModule.TargetRef r : shown(dps.fightTargets(MAX_CARDS)))
 		{
 			card(cards, r);
 		}
 		List<DefencePlanner.Member> party = partyLink.isInParty()
 			? PartyGear.fromParty(plugin.getPartyMembers().values()) : PartyGear.fromClient(client);
+		// one pass over the fight for every card's meters
+		Map<String, List<TargetMeters.Meter>> meters = dps.metersByTarget(now);
 		List<Card> out = new ArrayList<>();
 		for (Card c : cards.values())
 		{
@@ -240,7 +277,7 @@ public class TargetsModule implements PartybaseModule
 			{
 				break;
 			}
-			fill(c, party, now);
+			fill(c, party, meters);
 			out.add(c);
 		}
 		if (focus == null && !out.isEmpty())
@@ -249,6 +286,35 @@ public class TargetsModule implements PartybaseModule
 		}
 		lastCards.clear();
 		out.forEach(c -> lastCards.put(c.key, c));
+		return out;
+	}
+
+	/** False while the target was removed by hand and has not been marked or hit since. */
+	private boolean shown(DpsModule.TargetRef r)
+	{
+		Long at = removed.get(r.key);
+		if (at == null)
+		{
+			return true;
+		}
+		if (r.atMs > at)
+		{
+			removed.remove(r.key);
+			return true;
+		}
+		return false;
+	}
+
+	private List<DpsModule.TargetRef> shown(List<DpsModule.TargetRef> refs)
+	{
+		List<DpsModule.TargetRef> out = new ArrayList<>();
+		for (DpsModule.TargetRef r : refs)
+		{
+			if (shown(r))
+			{
+				out.add(r);
+			}
+		}
 		return out;
 	}
 
@@ -271,7 +337,7 @@ public class TargetsModule implements PartybaseModule
 		return c;
 	}
 
-	private void fill(Card c, List<DefencePlanner.Member> party, long now)
+	private void fill(Card c, List<DefencePlanner.Member> party, Map<String, List<TargetMeters.Meter>> meters)
 	{
 		c.stats = monsters.get(c.npcId);
 		NpcStats.Npc npc = dps.npcStats(c.npcId, c.name);
@@ -287,6 +353,6 @@ public class TargetsModule implements PartybaseModule
 			c.fewest = planner.fewestPossible(c.defenceNow);
 			c.carriers = DefencePlanner.carriers(party);
 		}
-		c.meters = dps.meters(c.key, now);
+		c.meters = meters.getOrDefault(c.key, new ArrayList<>());
 	}
 }

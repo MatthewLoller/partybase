@@ -172,7 +172,23 @@ public final class ModelSnapshot
 	}
 
 	/** Exact array comparison, not Model identity or an animation-ID-only heuristic. */
-	boolean sameAppearance(ModelSnapshot other)
+	/** Some faces use textures (which then need copying). */
+	public boolean textured()
+	{
+		if (textureIds != null)
+		{
+			for (short id : textureIds)
+			{
+				if (id >= 0)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	public boolean sameAppearance(ModelSnapshot other)
 	{
 		return other != null && packedColors == other.packedColors
 			&& Arrays.equals(x, other.x) && Arrays.equals(y, other.y) && Arrays.equals(z, other.z)

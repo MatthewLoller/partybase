@@ -64,6 +64,9 @@ final class TargetModelCapture
 		}
 	}
 
+	/** Returned when the model looks exactly as last time: nothing to send or redraw. */
+	static final Frame UNCHANGED = new Frame(null, TextureSet.EMPTY, 0, false);
+
 	/** Still models are kept per NPC id; a few dozen is plenty. */
 	private static final int MAX_CACHED = 32;
 
@@ -71,13 +74,18 @@ final class TargetModelCapture
 	private final Map<Integer, ModelSnapshot> stillModels = new HashMap<>();
 	private final TextureClock clock = new TextureClock();
 	private TextureSet textures = TextureSet.EMPTY;
+	private String lastKey;
+	private ModelSnapshot lastModel;
 
 	TargetModelCapture(Client client)
 	{
 		this.client = client;
 	}
 
-	/** The target's model now, or null when neither the NPC nor its definition has one. */
+	/**
+	 * The target's model now; UNCHANGED when it looks exactly as last time (an idle pose, or a still model), or null
+	 * when neither the NPC nor its definition has one.
+	 */
 	Frame capture(String key, int npcId, String name)
 	{
 		NPC npc = onScreen(key, npcId, name);
@@ -102,12 +110,23 @@ final class TargetModelCapture
 		}
 		if (snapshot == null)
 		{
+			lastKey = key;
+			lastModel = null;
 			return null;
 		}
+		boolean sameTarget = key.equals(lastKey);
+		if (sameTarget && !textures.animated() && (snapshot == lastModel || snapshot.sameAppearance(lastModel)))
+		{
+			return UNCHANGED;
+		}
+		lastKey = key;
+		lastModel = snapshot;
 		int cycle = client.getGameCycle();
 		try
 		{
-			textures = TextureSet.capture(client.getTextureProvider(), snapshot, null, cycle, client.isGpu(), textures);
+			// only textured models need their textures copied
+			textures = !snapshot.textured() ? TextureSet.EMPTY
+				: TextureSet.capture(client.getTextureProvider(), snapshot, null, cycle, client.isGpu(), textures);
 		}
 		catch (RuntimeException e)
 		{
@@ -122,6 +141,8 @@ final class TargetModelCapture
 	{
 		stillModels.clear();
 		textures = TextureSet.EMPTY;
+		lastKey = null;
+		lastModel = null;
 	}
 
 	/** The NPC for this target key, when it is on screen in your world. */

@@ -31,6 +31,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -38,8 +39,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -60,6 +63,7 @@ class TargetsPanel extends JPanel
 	private final Set<String> open = new HashSet<>();
 	/** The focused card was folded by a click (its model still shows). */
 	private final Set<String> folded = new HashSet<>();
+	private String lastShown = "";
 
 	TargetsPanel(TargetsModule module)
 	{
@@ -94,6 +98,13 @@ class TargetsPanel extends JPanel
 
 	void update(List<TargetsModule.Card> next, String focus)
 	{
+		// most refreshes change nothing on screen: don't rebuild the cards then
+		String shown = signature(next, focus);
+		if (shown.equals(lastShown))
+		{
+			return;
+		}
+		lastShown = shown;
 		cardList.removeAll();
 		if (next.isEmpty())
 		{
@@ -118,6 +129,27 @@ class TargetsPanel extends JPanel
 		cardList.repaint();
 	}
 
+	/** Everything the cards show, as text: equal text means an equal screen. */
+	private String signature(List<TargetsModule.Card> next, String focus)
+	{
+		StringBuilder sb = new StringBuilder(focus == null ? "-" : focus).append(open).append(folded);
+		for (TargetsModule.Card c : next)
+		{
+			sb.append('|').append(c.key).append(c.name).append(c.marked).append(c.leaders).append(c.defenceNow)
+			.append(c.icon != null);
+			if (c.best != null)
+			{
+				sb.append(c.best.count).append(c.best.end).append(c.allAtOnce.count).append(c.carriers);
+			}
+			for (TargetMeters.Meter m : c.meters)
+			{
+				// whole seconds: the time ticks on, but redrawing every frame for it is not worth it
+				sb.append(m.id).append(m.total).append(m.durationMs / 1000).append(m.dead);
+			}
+		}
+		return sb.toString();
+	}
+
 	private JComponent card(TargetsModule.Card c, boolean focused, boolean expanded)
 	{
 		JPanel card = new JPanel();
@@ -132,11 +164,14 @@ class TargetsPanel extends JPanel
 		JPanel head = new JPanel(new BorderLayout(4, 0));
 		head.setOpaque(false);
 		head.add(title, BorderLayout.CENTER);
+		JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+		right.setOpaque(false);
 		if (c.defenceBase >= 0)
 		{
-			head.add(small("Def " + c.defenceNow + " / " + c.defenceBase, c.defenceNow < c.defenceBase ? GOLD : Color.WHITE),
-				BorderLayout.EAST);
+			right.add(small("Def " + c.defenceNow + " / " + c.defenceBase, c.defenceNow < c.defenceBase ? GOLD : Color.WHITE));
 		}
+		right.add(removeButton(c));
+		head.add(right, BorderLayout.EAST);
 		if (!tags.isEmpty())
 		{
 			head.add(small(tags.trim(), ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.SOUTH);
@@ -172,6 +207,22 @@ class TargetsPanel extends JPanel
 			addStats(card, c);
 		}
 		return card;
+	}
+
+	private JButton removeButton(TargetsModule.Card c)
+	{
+		JButton x = new JButton("x");
+		x.setFocusable(false);
+		x.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+		x.setToolTipText(c.unmarks ? "Unmark it, for the party, and take its card off this tab"
+			: "Take its card off this tab until it is marked or hit again");
+		x.addActionListener(e ->
+		{
+			open.remove(c.key);
+			folded.remove(c.key);
+			module.remove(c);
+		});
+		return x;
 	}
 
 	private void addMeters(JPanel card, TargetsModule.Card c)
