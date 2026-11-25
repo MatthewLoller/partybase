@@ -48,11 +48,10 @@ class MeterViews
 	private final BossHealth bossHealth;
 	private final BarrowsTracker barrows;
 	private final PartyManager party;
-	private final FunEffects fun;
 	private final DefenceDrains defence;
 
 	MeterViews(PartybaseConfig config, FightTracker tracker, FightStorage storage, BossHealth bossHealth,
-		BarrowsTracker barrows, PartyManager party, FunEffects fun, DefenceDrains defence)
+		BarrowsTracker barrows, PartyManager party, DefenceDrains defence)
 	{
 		this.config = config;
 		this.tracker = tracker;
@@ -60,7 +59,6 @@ class MeterViews
 		this.bossHealth = bossHealth;
 		this.barrows = barrows;
 		this.party = party;
-		this.fun = fun;
 		this.defence = defence;
 	}
 
@@ -147,18 +145,6 @@ class MeterViews
 		Long pace = dead || BossRecords.isTimed(report.getTitle()) ? null
 			: BossRecords.paceMs(report.getDurationMs(), bossHealth.done(shown), record);
 		return new BossMeter(report, dead, !dead && shown.isPaused(now), pb, pace);
-	}
-
-	/** Gives the crown and the snacks to the players of the shown fight and boss. */
-	void updateFun(long now)
-	{
-		Fight fight = tracker.getDisplayFight();
-		Fight boss = tracker.getBossDisplayFight();
-		FightReport fightReport = fight == null ? null : FightReport.of(fight, false, now);
-		FightReport bossReport = boss == null || !boss.hasBossTarget()
-			? null : FightReport.of(boss, true, now);
-		fun.update(fightReport, fight == null ? 0 : fight.endMs, bossReport, boss == null ? 0 : boss.endMs,
-			boss == null ? "" : boss.id, now);
 	}
 
 	/** The fight shown in the overlay, for a report of this kind. */

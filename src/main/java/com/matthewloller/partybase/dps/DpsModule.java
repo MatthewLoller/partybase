@@ -69,9 +69,7 @@ import net.runelite.api.Menu;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
-import net.runelite.api.Player;
 import net.runelite.api.Skill;
-import net.runelite.api.WorldView;
 import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
@@ -82,7 +80,6 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.NpcDespawned;
-import net.runelite.api.events.OverheadTextChanged;
 import net.runelite.api.events.ProjectileMoved;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.InventoryID;
@@ -166,7 +163,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	private final FightTracker tracker = new FightTracker();
 	private final Bosses bosses = new Bosses();
 	private final TargetMatcher matcher = new TargetMatcher();
-	private final FunEffects fun = new FunEffects();
 	/** Kept over plugin restarts, like the game chat it is read from. */
 	private final KillCounts killCounts = new KillCounts();
 	private final RaidPoints raidPoints = new RaidPoints();
@@ -189,7 +185,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	private Injector injector;
 
 	private DpsOverlay overlay;
-	private HeadIconOverlay headIconOverlay;
 	private DefenceOverlay defenceOverlay;
 	private MarkedTargetOverlay markedOverlay;
 	private DpsPanel panel;
@@ -209,12 +204,10 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		tracker.setListener(this);
 
 		overlay = injector.getInstance(DpsOverlay.class);
-		headIconOverlay = injector.getInstance(HeadIconOverlay.class);
 		defenceOverlay = injector.getInstance(DefenceOverlay.class);
 		markedOverlay = injector.getInstance(MarkedTargetOverlay.class);
 
 		overlayManager.add(overlay);
-		overlayManager.add(headIconOverlay);
 		overlayManager.add(defenceOverlay);
 		overlayManager.add(markedOverlay);
 		partyLink.registerMessage(PartybaseDpsUpdate.class);
@@ -248,7 +241,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			raidScaling, combat, bosses);
 		raids = new RaidFights(client, chat, tracker);
 		reports = new PartyReports(config, partyLink, party, chat, storage, killCounts, raidPoints);
-		views = new MeterViews(config, tracker, storage, new BossHealth(client), barrows, party, fun, defence);
+		views = new MeterViews(config, tracker, storage, new BossHealth(client), barrows, party, defence);
 	}
 
 	@Override
@@ -273,7 +266,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		partyLink.unregisterMessage(PartybaseDpsUpdate.class);
 		partyLink.unregisterMessage(PartybaseDpsPartyMessage.class);
 		overlayManager.remove(overlay);
-		overlayManager.remove(headIconOverlay);
 		overlayManager.remove(defenceOverlay);
 		overlayManager.remove(markedOverlay);
 		panel = null;
@@ -387,40 +379,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		}
 	}
 
-	/** While Partybase shows a line over a player, their typed chat only shows in the chatbox. */
-	@Subscribe
-	public void onOverheadTextChanged(OverheadTextChanged e)
-	{
-		if (e.getActor() instanceof Player && hasFunLine((Player) e.getActor()))
-		{
-			e.getActor().setOverheadText("");
-		}
-	}
-
-	private boolean hasFunLine(Player p)
-	{
-		String name = Names.clean(p.getName());
-		return name != null && config.healerSnack() && fun.line(name, System.currentTimeMillis()) != null;
-	}
-
-	/** Hides chat that was already over a head when a Partybase line starts. */
-	private void hideOverheadChat()
-	{
-		WorldView wv = client.getTopLevelWorldView();
-		if (wv == null || !fun.anyone())
-		{
-			return;
-		}
-		for (Player p : wv.players())
-		{
-			String text = p == null ? null : p.getOverheadText();
-			if (text != null && !text.isEmpty() && hasFunLine(p))
-			{
-				p.setOverheadText("");
-			}
-		}
-	}
-
 	@Subscribe
 	public void onNpcDespawned(NpcDespawned e)
 	{
@@ -501,7 +459,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		raids.tick(now);
 		party.tick(now, raids.isInsideRaid());
 		refreshOverlay();
-		hideOverheadChat();
 		if (++ticks % PANEL_EVERY_TICKS == 0)
 		{
 			updatePanel();
@@ -700,7 +657,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		// between two fights of the overall meter, or no hits for a while in the running fight
 		Fight running = tracker.getCurrent();
 		overallPaused = running != null ? running.isPaused(now) : overallGoingOn;
-		views.updateFun(now);
 		bossCache = views.bossMeter(now);
 		hitChanceCache = config.showHitChance() ? hitChance.now() : null;
 		defenceCache = views.defenceLabels(config.showDefence(), hitChanceCache);
@@ -721,11 +677,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	Map<String, String[]> defenceLabels()
 	{
 		return defenceCache;
-	}
-
-	FunEffects fun()
-	{
-		return fun;
 	}
 
 	/** Builds the panel data on the client thread and hands it to Swing. */

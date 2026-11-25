@@ -114,9 +114,6 @@ public interface PartybaseConfig extends Config
 	@ConfigSection(name = "DPS: overlay", description = "The DPS meter on the game screen", position = 11)
 	String overlaySection = "dpsOverlay";
 
-	@ConfigSection(name = "DPS: fun", description = "Extras for group fights", position = 12)
-	String funSection = "dpsFun";
-
 	// Boss only, Show and Data are set in the overlay right-click menu and the panel; hidden here
 	@ConfigItem(
 		keyName = BOSS_ONLY_KEY,
@@ -357,7 +354,7 @@ public interface PartybaseConfig extends Config
 	@ConfigItem(
 		keyName = "showDefence",
 		name = "Simple defence label",
-		description = "Above a monster: a short \"Def 120 / 246\" line after special attacks that lower it. Off by"
+		description = "At a monster's feet: a short \"Def 120 / 246\" line after special attacks that lower it. Off by"
 			+ " default: the Defence tracker sections below show defence in more detail.",
 		position = 8,
 		section = overlaySection
@@ -370,46 +367,22 @@ public interface PartybaseConfig extends Config
 	@ConfigItem(
 		keyName = "showHitChance",
 		name = "Hit chance",
-		description = "Above the monster you attack: your chance to hit it with a normal attack, from your levels, "
-			+ "prayers, gear and attack style",
+		description = "At the monster's feet: your chance to hit it with a normal attack, from your levels, prayers,"
+			+ " gear and attack style",
 		position = 9,
 		section = overlaySection
 	)
 	default boolean showHitChance()
 	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "mvpCrown",
-		name = "Crown on the MVP",
-		description = "A crown over the player with the most damage in a group fight",
-		position = 0,
-		section = funSection
-	)
-	default boolean mvpCrown()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "healerSnack",
-		name = "Snack on the top healer",
-		description = "A burger or fries and hungry lines over the player who healed the most in a group fight",
-		position = 1,
-		section = funSection
-	)
-	default boolean healerSnack()
-	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
 		keyName = "showMaxHit",
-		name = "Max hit on the meter",
+		name = "Max hit column",
 		description = "A Max column with every player's biggest hit in the damage and DPS bars",
-		position = 2,
-		section = funSection
+		position = 20,
+		section = overlaySection
 	)
 	default boolean showMaxHit()
 	{

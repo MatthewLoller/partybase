@@ -44,7 +44,8 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 class DefenceOverlay extends Overlay
 {
 	/** Above the health bar. */
-	private static final int ABOVE_HEAD = 60;
+	/** At the monster's feet: above its head is where the defence tracker's readout goes. */
+	private static final int AT_FEET = 0;
 	private static final int LINE_HEIGHT = 14;
 	private static final Color DEFENCE_COLOR = new Color(255, 255, 0);
 
@@ -84,7 +85,7 @@ class DefenceOverlay extends Overlay
 	/** The first line in yellow, the others in white below it. */
 	private void draw(Graphics2D g, NPC npc, String[] lines)
 	{
-		int height = npc.getLogicalHeight() + ABOVE_HEAD;
+		int height = AT_FEET;
 		Point top = npc.getCanvasTextLocation(g, lines[0], height);
 		if (top == null)
 		{

@@ -38,9 +38,8 @@ The party controls are at the top of this tab: start or leave a party, join one 
 - **Overall meter and boss meter:** the boss meter shows only damage on the boss, over the boss time. While the boss lives it shows your personal best pace. Turn off **Overall meter** to show only the boss meter, on screen and in the sidebar.
 - **Fight timing:** fights use active time, so the clock pauses after 10 seconds without hits. A fight ends when the boss dies or after 5 minutes without hits. Raids and Barrows runs are timed as a whole, and every boss inside them also gets its own fight.
 - **Personal bests:** fastest time and best DPS per boss, raid and Barrows run, kept separately for solo and party kills.
-- **Hit chance:** your chance to hit the monster you attack is shown above it. It uses your levels, boosts, prayers, gear, attack style and the monster's defence after specs.
+- **Hit chance:** your chance to hit the monster you attack can be shown at its feet (setting: Hit chance, off by default), clear of the defence tracker above its head. It uses your levels, boosts, prayers, gear, attack style and the monster's defence after specs.
 - **Reports:** Report buttons send the top five to party chat. After a boss kill, the leader sends the boss report automatically (setting: Auto boss report).
-- **Fun extras:** a crown over the top damage dealer, and a burger or fries over the top healer.
 - **Party sync:** members only count while you are in the same instance or fighting the same boss (setting: Others only when together).
 
 ### Tiles
@@ -127,8 +126,7 @@ All settings are in the Partybase config panel, in these sections:
 | Party server | Server URL and key for a custom relay server; empty uses RuneLite's party server |
 | Party info | Sidebar icon, party controls, passphrase, expanding members, virtual levels, worlds, the not-in-a-party reminder |
 | DPS: party | Sharing, counting others, raid party and own party, auto boss report, leave on logout, chat colour |
-| DPS: overlay | Show overlay, compact mode, max bars, width, hide when empty, your bar colour, overall meter, boss meter, simple defence label, hit chance |
-| DPS: fun | Crown on the top damage dealer, snack on the top healer, Max hit column |
+| DPS: overlay | Show overlay, compact mode, max bars, width, hide when empty, your bar colour, overall meter, boss meter, simple defence label, hit chance, Max hit column |
 | Metronome, Metronome: ... | Show metronome, sync with party leader, and Visual Metronome's display, colour, cycle and hotkey settings |
 | Defence: general to Defence: effect info boxes | Defence tracker display, info boxes, text and icons, colours, magic defence, effect info boxes |
 
