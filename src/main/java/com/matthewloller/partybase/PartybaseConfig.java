@@ -110,6 +110,19 @@ public interface PartybaseConfig extends Config
 	@ConfigSection(name = "Party info", description = "The Party info tab: member banners and party controls", position = 0)
 	String partyInfoSection = "partyInfo";
 
+	@ConfigItem(
+		keyName = "warnOverlappingPlugins",
+		name = "Warn about overlapping plugins",
+		description = "Say in the chatbox when a plugin whose feature Partybase already has (GoldenDPS, Better Party"
+			+ " Defence, Visual Metronome, Better Pings, Hub Party Panel...) is also on",
+		position = 99,
+		section = partyInfoSection
+	)
+	default boolean warnOverlappingPlugins()
+	{
+		return true;
+	}
+
 	@ConfigSection(name = "DPS: party", description = "Sharing DPS with your RuneLite party", position = 10)
 	String partySection = "dpsParty";
 

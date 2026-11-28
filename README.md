@@ -219,6 +219,10 @@ On a relay server, each message is wrapped as `{"t":"<type>","d":{...}}`. The se
 
 RuneLite parties have no leader role. Each client works out the leader from Partybase's messages, and only accepts marks and kicks from that leader. Anyone with the passphrase can join, so share it only with your party.
 
+## Overlapping plugins
+
+When you log in, or turn a plugin on while Partybase runs, Partybase checks for plugins whose feature it already has: Hub Party Panel, GoldenDPS, RuneLite's DPS Counter, Better Party Defence, Party Defence Tracker, Visual Metronome and Better Pings. If one is on, a chat line says so ("Partybase: GoldenDPS is also on. Both add a DPS meter overlay and side panel, so you may see them twice. Turn one off in the plugin list."), once per plugin per session. Turn it off with **Party info > Warn about overlapping plugins**.
+
 ## Network use
 
 Partybase makes no web requests. It never calls the OSRS Wiki or any other website: monster stats, NPC data and icons are bundled with the plugin or come from the game itself (3D models from the game cache). Its only connection is the party connection: RuneLite's party server, or your own relay server when one is set.

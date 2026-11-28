@@ -180,6 +180,10 @@ public class PartybasePlugin extends Plugin
 	@Inject
 	private TargetsModule targets;
 
+	/** Warns when a plugin whose feature Partybase has is also on. */
+	@Inject
+	private OverlapCheck overlapCheck;
+
 	/** The started modules, in start order. */
 	private List<PartybaseModule> modules = Collections.emptyList();
 
@@ -215,7 +219,7 @@ public class PartybasePlugin extends Plugin
 	{
 		// the party first: the modules register their messages with it
 		partyLink.startUp();
-		modules = Arrays.asList(dps, defence, metronome, tiles, pings, targets);
+		modules = Arrays.asList(dps, defence, metronome, tiles, pings, targets, overlapCheck);
 		for (PartybaseModule module : modules)
 		{
 			module.startUp(this);
