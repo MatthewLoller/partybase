@@ -22,12 +22,13 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.matthewloller.partybase.dps.model;
+package com.matthewloller.partybase.defence;
 
-import static com.matthewloller.partybase.dps.model.DefencePlanner.Weapon.ARCLIGHT;
-import static com.matthewloller.partybase.dps.model.DefencePlanner.Weapon.BANDOS_GODSWORD;
-import static com.matthewloller.partybase.dps.model.DefencePlanner.Weapon.DRAGON_WARHAMMER;
-import static com.matthewloller.partybase.dps.model.DefencePlanner.Weapon.ELDER_MAUL;
+import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.ACCURSED_SCEPTRE;
+import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.ARCLIGHT;
+import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.BANDOS_GODSWORD;
+import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.DRAGON_WARHAMMER;
+import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.ELDER_MAUL;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -99,6 +100,17 @@ public class DefencePlannerTest
 
 		DefencePlanner demon = new DefencePlanner("Demon", 200, true, 0);
 		assertEquals("10% of base + 1 on demons", 21, demon.drain(ARCLIGHT, 200));
+	}
+
+	@Test
+	public void theAccursedSceptreCountsOnce()
+	{
+		DefencePlanner.Plan p = boss.best(246, Collections.singletonList(m("Alice", 100, ACCURSED_SCEPTRE)));
+		assertEquals("Condemn keeps 85%, then drains nothing more", 1, p.steps.size());
+		assertEquals(246 * 85 / 100, p.end);
+
+		DefencePlanner condemned = new DefencePlanner("Boss", 246, false, 0, true);
+		assertEquals(0, condemned.drain(ACCURSED_SCEPTRE, 200));
 	}
 
 	@Test

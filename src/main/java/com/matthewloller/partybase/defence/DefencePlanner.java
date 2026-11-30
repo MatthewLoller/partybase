@@ -22,17 +22,18 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.matthewloller.partybase.dps.model;
+package com.matthewloller.partybase.defence;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.runelite.client.plugins.specialcounter.SpecialWeapon;
 
 /**
  * Plans the special attacks that take a target's defence to its floor, with the party's own spec weapons and spec
- * energy. Uses the same drain rules as the live tracker (DefenceDrains) and assumes every spec hits.
+ * energy. Uses the defence tracker's drain rules ({@link CombatStats}) and assumes every spec hits.
  * <ul>
  * <li>Best plan: one spec at a time, always the biggest drain next, so it needs the fewest specs.</li>
  * <li>All at once: every member specs together each round; rounds until the floor.</li>
@@ -46,19 +47,21 @@ public final class DefencePlanner
 	/** Defence-lowering specs, in the order to prefer them when they drain the same. */
 	public enum Weapon
 	{
-		ELDER_MAUL("Elder maul"),
-		DRAGON_WARHAMMER("DWH"),
-		ACCURSED_SCEPTRE("Accursed sceptre"),
-		EMBERLIGHT("Emberlight"),
-		ARCLIGHT("Arclight"),
-		DARKLIGHT("Darklight"),
-		BANDOS_GODSWORD("BGS");
+		ELDER_MAUL("Elder maul", SpecialWeapon.ELDER_MAUL),
+		DRAGON_WARHAMMER("DWH", SpecialWeapon.DRAGON_WARHAMMER),
+		ACCURSED_SCEPTRE("Accursed sceptre", SpecialWeapon.ACCURSED_SCEPTRE),
+		EMBERLIGHT("Emberlight", SpecialWeapon.EMBERLIGHT),
+		ARCLIGHT("Arclight", SpecialWeapon.ARCLIGHT),
+		DARKLIGHT("Darklight", SpecialWeapon.DARKLIGHT),
+		BANDOS_GODSWORD("BGS", SpecialWeapon.BANDOS_GODSWORD);
 
 		public final String label;
+		final SpecialWeapon special;
 
-		Weapon(String label)
+		Weapon(String label, SpecialWeapon special)
 		{
 			this.label = label;
+			this.special = special;
 		}
 
 		/** Every one of these specs costs half the bar. */
@@ -127,13 +130,27 @@ public final class DefencePlanner
 	private final int base;
 	private final boolean demon;
 	private final int floor;
+	/** Condemn already landed: the Accursed sceptre drains no more. */
+	private final boolean accursedApplied;
 
 	public DefencePlanner(String name, int base, boolean demon, int floor)
+	{
+		this(name, base, demon, floor, false);
+	}
+
+	public DefencePlanner(String name, int base, boolean demon, int floor, boolean accursedApplied)
 	{
 		this.name = name;
 		this.base = base;
 		this.demon = demon;
 		this.floor = Math.max(0, floor);
+		this.accursedApplied = accursedApplied;
+	}
+
+	/** Planned from the tracker's numbers for one target. */
+	public static DefencePlanner of(String name, DefenceLevels levels)
+	{
+		return new DefencePlanner(name, levels.base, levels.demon, levels.floor, levels.accursedApplied);
 	}
 
 	/** One spec at a time, biggest drain first, with the specs the party has energy for. */
@@ -143,6 +160,7 @@ public final class DefencePlanner
 		Map<String, Integer> energy = energies(members);
 		int def = current;
 		int n = 0;
+		boolean accursed = accursedApplied;
 		while (def > floor)
 		{
 			Member who = null;
@@ -156,7 +174,7 @@ public final class DefencePlanner
 				}
 				for (Weapon w : m.weapons)
 				{
-					int d = drain(w, def);
+					int d = drain(w, def, accursed);
 					if (w != Weapon.BANDOS_GODSWORD && d > bestDrain)
 					{
 						bestDrain = d;
@@ -170,6 +188,7 @@ public final class DefencePlanner
 				break;
 			}
 			energy.put(who.name, energy.get(who.name) - Weapon.ENERGY);
+			accursed |= pick == Weapon.ACCURSED_SCEPTRE;
 			def = Math.max(floor, def - bestDrain);
 			steps.add(new Step(++n, who.name, pick, bestDrain, def));
 		}
@@ -184,6 +203,7 @@ public final class DefencePlanner
 		Map<String, Integer> energy = energies(members);
 		int def = current;
 		int round = 0;
+		boolean accursed = accursedApplied;
 		while (def > floor)
 		{
 			// each member's pick for this round, from the defence at the round's start
@@ -198,7 +218,7 @@ public final class DefencePlanner
 				int bestDrain = 0;
 				for (Weapon w : m.weapons)
 				{
-					int d = w == Weapon.BANDOS_GODSWORD ? 0 : drain(w, def);
+					int d = w == Weapon.BANDOS_GODSWORD ? 0 : drain(w, def, accursed);
 					if (pick == null || d > bestDrain)
 					{
 						pick = w;
@@ -228,7 +248,8 @@ public final class DefencePlanner
 					progressed = true;
 					continue;
 				}
-				int d = Math.min(drain(p.weapon, def), def - floor);
+				int d = Math.min(drain(p.weapon, def, accursed), def - floor);
+				accursed |= p.weapon == Weapon.ACCURSED_SCEPTRE;
 				def -= d;
 				progressed |= d > 0;
 				steps.add(new Step(round, p.member, p.weapon, d, def));
@@ -249,7 +270,7 @@ public final class DefencePlanner
 		int n = 0;
 		while (def > floor && n < 50)
 		{
-			int d = drain(Weapon.ELDER_MAUL, def);
+			int d = drain(Weapon.ELDER_MAUL, def, accursedApplied);
 			// stop when another maul takes off less than a tenth of what is left: a BGS finishes it then
 			if (d <= 0 || d * 10 < def - floor)
 			{
@@ -265,38 +286,31 @@ public final class DefencePlanner
 		return new Plan(steps, floor, true, n);
 	}
 
-	/** What one spec takes off at this defence, by the live tracker's rules. */
+	/** What one spec takes off at this defence, by the tracker's rules. */
 	int drain(Weapon w, int current)
 	{
-		if (w == Weapon.DARKLIGHT)
+		return drain(w, current, accursedApplied);
+	}
+
+	/**
+	 * What one landed spec takes off at this defence, by the tracker's rules ({@link CombatStats#applyWeapon}).
+	 * 0 for the BGS: it drains by its damage, which can't be known ahead.
+	 */
+	int drain(Weapon w, int current, boolean accursed)
+	{
+		if (w == Weapon.BANDOS_GODSWORD)
 		{
-			// same as Arclight
-			w = Weapon.ARCLIGHT;
+			return 0;
 		}
-		DefenceDrains.Target t = new DefenceDrains.Target(name, base, current, demon, floor);
-		String weapon;
-		switch (w)
-		{
-			case ELDER_MAUL:
-				weapon = "Elder maul";
-				break;
-			case DRAGON_WARHAMMER:
-				weapon = "Dragon warhammer";
-				break;
-			case ACCURSED_SCEPTRE:
-				weapon = "Accursed sceptre";
-				break;
-			case EMBERLIGHT:
-				weapon = "Emberlight";
-				break;
-			case ARCLIGHT:
-				weapon = "Arclight";
-				break;
-			case BANDOS_GODSWORD:
-			default:
-				return 0;
-		}
-		return Math.max(0, DefenceDrains.drain(weapon, t, 0, false));
+		CombatStats s = new CombatStats();
+		s.defence = current;
+		s.startDefence = base;
+		s.minDefence = Math.min(floor, current);
+		s.demon = demon;
+		s.accursedApplied = accursed;
+		// any hit above 0 lands the spec; these drains don't depend on the damage
+		s.applyWeapon(w.special, 1, null, name);
+		return (int) Math.max(0, current - s.defence);
 	}
 
 	/** When percentage specs can't reach the floor, a BGS finishes it: the damage it needs. */

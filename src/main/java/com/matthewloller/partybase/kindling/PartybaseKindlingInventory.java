@@ -1,5 +1,6 @@
 /*
- * Copyright (c) 2026, tjeerocka <https://github.com/tjeerocka>
+ * Copyright (c) 2026, Zootum
+ * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -22,44 +23,19 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.matthewloller.partybase.dps.model;
+package com.matthewloller.partybase.kindling;
+
+import lombok.EqualsAndHashCode;
+import lombok.Value;
+import net.runelite.client.party.messages.PartyMemberMessage;
 
 /**
- * The monster you attack, kept for a while after you stop (to walk, eat or dodge), so its hit chance stays
- * shown: 15 seconds, a minute for bosses (Vorkath's acid, Zulrah's and Hydra's phases). Client thread only.
- * @param <T> the monster
+ * How much kindling the sender is carrying (ported from Team Kindling Tracker). The party server identifies messages
+ * by class name, which must therefore never change.
  */
-public class RecentTarget<T>
+@Value
+@EqualsAndHashCode(callSuper = true)
+public class PartybaseKindlingInventory extends PartyMemberMessage
 {
-	static final int KEEP_TICKS = 25;
-	static final int KEEP_BOSS_TICKS = 100;
-
-	private T target;
-	private int keepUntilTick;
-
-	/**
-	 * @param now the monster you attack now, or null
-	 * @param boss the monster you attack now is a boss
-	 * @param stillThere false when the kept monster died or is gone
-	 * @return the monster to show, or null
-	 */
-	public T get(int tick, T now, boolean boss, boolean stillThere)
-	{
-		if (now != null)
-		{
-			target = now;
-			keepUntilTick = tick + (boss ? KEEP_BOSS_TICKS : KEEP_TICKS);
-		}
-		else if (target != null && (!stillThere || tick > keepUntilTick))
-		{
-			target = null;
-		}
-		return target;
-	}
-
-	/** The monster kept now, or null. */
-	public T kept()
-	{
-		return target;
-	}
+	int count;
 }

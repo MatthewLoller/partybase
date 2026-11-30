@@ -26,10 +26,8 @@ package com.matthewloller.partybase.dps.model;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Chat notices when someone joins or leaves your party.
@@ -57,8 +55,6 @@ public class PartyNotices
 
 	/** Member id → name, of members we know. */
 	private final Map<Long, String> known = new HashMap<>();
-	/** Members you kicked: you already got a "removed" notice for them. */
-	private final Set<Long> silentLeave = new HashSet<>();
 	/** Name → when they went: told as "left" only when they are not back by {@link #BACK_MS}. */
 	private final Map<String, Long> gone = new HashMap<>();
 	private long partyKey = Long.MIN_VALUE;
@@ -78,7 +74,6 @@ public class PartyNotices
 		{
 			partyKey = localId;
 			known.clear();
-			silentLeave.clear();
 			gone.clear();
 			quietUntil = now + QUIET_MS;
 			welcomed = false;
@@ -102,10 +97,7 @@ public class PartyNotices
 			{
 				return false;
 			}
-			if (!silentLeave.remove(e.getKey()))
-			{
-				gone.put(e.getValue(), now);
-			}
+			gone.put(e.getValue(), now);
 			return true;
 		});
 		gone.entrySet().removeIf(e ->
@@ -147,18 +139,11 @@ public class PartyNotices
 		return in + " with " + String.join(", ", others) + ".";
 	}
 
-	/** You kicked this member: no "left" notice later. */
-	public void kicked(long memberId)
-	{
-		silentLeave.add(memberId);
-	}
-
 	/** You left the party. */
 	public void reset()
 	{
 		partyKey = Long.MIN_VALUE;
 		known.clear();
-		silentLeave.clear();
 		gone.clear();
 	}
 }

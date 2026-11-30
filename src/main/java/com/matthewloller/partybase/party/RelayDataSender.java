@@ -69,6 +69,7 @@ final class RelayDataSender
 	private String lastName;
 	private int lastRun = -1;
 	private int lastSpec = -1;
+	private int lastVengeance = -1;
 	private long lastPrayers = -1;
 
 	RelayDataSender(Client client)
@@ -129,6 +130,7 @@ final class RelayDataSender
 		String name = loggedIn ? Text.removeTags(client.getLocalPlayer().getName()) : "";
 		int run = (int) Math.ceil(client.getEnergy() / 1000.0) * 10;
 		int spec = client.getVarpValue(VarPlayerID.SA_ENERGY) / 10;
+		int vengeance = client.getVarbitValue(VarbitID.VENGEANCE_REBOUND);
 		long prayers = prayerBits();
 
 		PartyData d = new PartyData();
@@ -154,6 +156,12 @@ final class RelayDataSender
 		{
 			d.setSpecEnergy(spec);
 			lastSpec = spec;
+			changed = true;
+		}
+		if (all || vengeance != lastVengeance)
+		{
+			d.setVengeanceActive(vengeance == 1);
+			lastVengeance = vengeance;
 			changed = true;
 		}
 		if (all || prayers != lastPrayers)

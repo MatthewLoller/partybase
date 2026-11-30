@@ -26,6 +26,7 @@ package com.matthewloller.partybase.pings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import com.google.gson.Gson;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -60,10 +61,21 @@ public class PartybasePingSerializationTest
 	public void leaguePingRoundTripsThroughGson()
 	{
 		Gson gson = new Gson();
-		PartybasePing ping = new PartybasePing(PingType.PRAY_MAGIC, new WorldPoint(3222, 3218, 0));
+		PartybasePing ping = new PartybasePing(PingType.PRAY_MAGIC, new WorldPoint(3222, 3218, 0),
+			new WorldPoint(1824, 3104, 0));
 
 		PartybasePing back = gson.fromJson(gson.toJson(ping), PartybasePing.class);
 		assertEquals(PingType.PRAY_MAGIC, back.getPingType());
 		assertEquals(ping.getPoint(), back.getPoint());
+		assertEquals("the instance template tile", ping.getTemplate(), back.getTemplate());
+	}
+
+	@Test
+	public void aPingFromAnOlderVersionHasNoTemplate()
+	{
+		PartybasePing back = new Gson().fromJson(
+			"{\"pingType\":\"DANGER\",\"point\":{\"x\":3222,\"y\":3218,\"plane\":0}}", PartybasePing.class);
+		assertEquals(new WorldPoint(3222, 3218, 0), back.getPoint());
+		assertNull(back.getTemplate());
 	}
 }

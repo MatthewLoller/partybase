@@ -103,7 +103,7 @@ class MarkedTargetOverlay extends Overlay
 				OverlayUtil.renderPolygon(g, tile, color);
 			}
 		}
-		// above the head, clear of the defence and hit chance lines
+		// above the head
 		Point at = npc.getCanvasTextLocation(g, "", npc.getLogicalHeight() + 90);
 		if (at != null)
 		{

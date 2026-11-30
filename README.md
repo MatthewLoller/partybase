@@ -7,6 +7,12 @@ An all-in-one RuneLite party plugin. It combines these Plugin Hub plugins into o
 - [Better Party Defence](https://github.com/Falsary/better-party-defence) by Heisty: boss defence tracking.
 - [Visual Metronome](https://github.com/vincent0955/Visual-metronome) by vincent0955: a tick metronome, here synced to the party leader.
 - [Better Pings](https://github.com/oshaunbeck/better-pings-extension) by ocean: League of Legends style ping wheel.
+- [Instance Party Pings](https://github.com/willzero123/instance-party-pings) by willzero123: pings that line up across separate copies of an instance.
+- [Party Heartbeat](https://github.com/elkcarc/party-heartbeat) by elkcarc and Scowled: shows when a party member disconnects.
+- [Party Potion Tracker](https://github.com/DTKBRS/PartyPotionTracker) by DTKBRS: raid potions on the ground, coloured by who dropped them.
+- [VengeGuard](https://github.com/SirTowliee/VengeGuard) by SirTowliee: hides Cast Vengeance Other where it would be wasted.
+- [Team Kindling Tracker](https://github.com/brodloy/team-kindling-tracker) by Zootum: Chambers of Xeric Ice Demon kindling counts.
+- [Who's Gonna Poop](https://github.com/ElOsoGroso/WhosGonnaPoop) by ElOsoGroso: whose turn it is at Kephri in Tombs of Amascut.
 
 It also shares tile packs from [Tile Packs](https://github.com/TrevorMDev/tile-packs) by TrevorMDev.
 
@@ -25,6 +31,12 @@ Turn these off when you run Partybase. Partybase has their features built in, so
 | Better Party Defence (Plugin Hub) | Defence tracker |
 | Visual Metronome (Plugin Hub) | Metronome tab |
 | Better Pings (Plugin Hub) | Pings |
+| Instance Party Pings (Plugin Hub) | Pings: Ping across instances |
+| Party Heartbeat (Plugin Hub) | Party heartbeat |
+| Party Potion Tracker (Plugin Hub) | Party potions |
+| VengeGuard (Plugin Hub) | Vengeance |
+| Team Kindling Tracker (Plugin Hub) | CoX: Ice Demon kindling |
+| Who's Gonna Poop (Plugin Hub) | ToA: Kephri poopers |
 | DPS Counter (built into RuneLite) | DPS meter, which uses DPS Counter's boss list |
 
 These overlap in part. Keep them if you use the parts Partybase doesn't cover:
@@ -57,7 +69,7 @@ The party controls are at the top of this tab: start or leave a party, join one 
 - **Marked targets:** the list of marked monsters with their icons (see below).
 - **Target DPS:** the last 20 damage meters, one per monster the party hit, split by phase. A monster that changes form gets a meter per form, numbered in the order you fought them: "Verzik Vitur P1", "P2", "P3". Each line shows the phase's time (or "dead") and the party's DPS on it; click it to open each player's damage, DPS and share. Meters of the running fight start open. Marked monsters show their icon. The list carries on across fights, newest first, and is kept with the saved fights, so it survives a restart.
 - **Fight controls:** a fight picker (live fight, session total or a saved fight), Boss only, End fight, New session, Clear, and Report buttons.
-- **Fight details:** kills per hour, boss times in raids, defence drains, per-player details (accuracy, biggest hit, healing by source, overhealing, damage taken, breakdown per weapon, spec and spell) and damage per target.
+- **Fight details:** kills per hour, boss times in raids, per-player details (accuracy, biggest hit, healing by source, overhealing, damage taken, breakdown per weapon, spec and spell) and damage per target.
 - **Monster stats:** every monster, raid and Barrows run you killed, with personal bests and stats over all kills.
 
 ## DPS meter
@@ -68,7 +80,6 @@ The party controls are at the top of this tab: start or leave a party, join one 
 - **Phases:** a phase is one NPC id. Bosses that change form keep their NPC but get a new id per phase (Verzik, Alchemical Hydra, The Nightmare), so each gets its own meter. Bosses that switch style by id (Nylocas Vasilias, Zulrah) get a meter per style instead, with repeat visits added together. Phase DPS runs from its first hit to its death, or to its last hit when it changed form.
 - **Fight timing:** fights use active time, so the clock pauses after 10 seconds without hits. A fight ends when the boss dies or after 5 minutes without hits. Raids and Barrows runs are timed as a whole, and every boss inside them also gets its own fight.
 - **Personal bests:** fastest time and best DPS per boss, raid and Barrows run, kept separately for solo and party kills.
-- **Hit chance:** your chance to hit the monster you attack can be shown at its feet (setting: Hit chance, off by default), clear of the defence tracker above its head. It uses your levels, boosts, prayers, gear, attack style and the monster's defence after specs.
 - **Reports:** Report buttons send the top five to party chat. After a boss kill, the leader sends the boss report automatically (setting: Auto boss report).
 - **Party sync:** members only count while you are in the same instance or fighting the same boss (setting: Others only when together).
 
@@ -98,14 +109,14 @@ The party's targets, each as a card, with the focused one's 3D model at the top.
 - **3D model:** the focused monster, drawn in the sidebar with Model Popout's renderer. While it is on screen the model is live and animated; otherwise it is built still from the monster's game definition. Drag to turn it, scroll to zoom. It only draws while the tab is open, at up to 20 frames a second, and only when the pose has changed; a still model is drawn once.
 - **Each card shows:**
   - **DPS:** the monster's meters in the current (or last) fight, one per phase, with each player's damage, DPS and share.
-  - **Defence:** its defence now and at full, and the lowest it can go. Then three spec plans to take it to that floor: **Best plan** (one spec at a time, the biggest drain next, so the fewest specs, using the party's own spec weapons and spec energy), **Everyone specs at once** (every member specs together each round, with the number of rounds), and **Fewest possible** (Elder maul specs and a BGS, to compare with ideal gear). Plans assume every spec hits, and end with the BGS damage still needed. **Who has what** lists which members carry each spec weapon.
+  - **Defence:** its defence now and at full, and the lowest it can go, from the defence tracker. For bosses the tracker follows, "now" counts the specs that landed; for other monsters it is their Defence level from the monster data, with no floor. Then three spec plans to take it to that floor: **Best plan** (one spec at a time, the biggest drain next, so the fewest specs, using the party's own spec weapons and spec energy), **Everyone specs at once** (every member specs together each round, with the number of rounds), and **Fewest possible** (Elder maul specs and a BGS, to compare with ideal gear). Plans assume every spec hits, and end with the BGS damage still needed. **Who has what** lists which members carry each spec weapon.
   - **Stats:** every stat in the monster data: hitpoints, levels, attack speed and styles, max hits, weakness and all defence bonuses.
 
 ## Defence plans
 
-- **Weapons counted:** Elder maul (35% of current defence), Dragon warhammer (30%), Accursed sceptre (down to 15% below base, once), Emberlight and Arclight/Darklight (5% of base, more on demons) and the Bandos godsword (its damage). They are the same drain rules the live defence tracking uses. Every one costs half the spec bar.
+- **Weapons counted:** Elder maul (35% of current defence), Dragon warhammer (30%), Accursed sceptre (down to 15% below base, once), Emberlight and Arclight/Darklight (5% of base, more on demons) and the Bandos godsword (its damage). They are the defence tracker's own drain rules. Every one costs half the spec bar.
 - **Gear and energy:** read from the party's inventories, worn items and spec energy, the same data as Party info; solo, from your own.
-- **Floors:** bosses that can't be drained below a level (Nex 250, for example) stop there.
+- **Floors:** bosses that can't be drained below a level (Nex 250, for example) stop there. Floors, demon bonuses and raid scaling come from the defence tracker, so they apply to the bosses it supports.
 
 ## Tile pack sharing
 
@@ -142,7 +153,44 @@ League of Legends style pings for the party (from Better Pings).
 - **Pinging:** hold **Alt** (setting: Ping hotkey) and click a tile to open the ping wheel. The wheel has five slices, clockwise from the top: **Danger** (yellow), **Pray melee** (red), **Pray magic** (blue), **Pray ranged** (green) and **Question** ("?", grey). Drag onto one and let go. A quick Alt+click without dragging sends the Quick ping (Danger by default). With **Hotkey-only wheel** on, holding Alt alone opens the wheel under the mouse.
 - **What everyone sees:** an icon on the tile, a minimap blip, a chat line and a sound. Each can be turned off under Pings: Alerts.
 - **Servers:** pings go through Partybase's party connection, so they work on RuneLite's party server and on a custom server. Question is a Partybase addition; party members on the original Better Pings skip it. The optional "vanilla fallback" also sends RuneLite's own tile ping, on RuneLite's party only.
-- **Instances:** a ping marks the exact tile, so it lines up for party members in the same instance.
+- **Instances:** a ping marks the exact tile, so it lines up for party members in the same instance. With **Ping across instances** (on by default, from Instance Party Pings) it also lines up in another copy of the same instance, such as two players in their own Colosseum or Inferno: each ping carries its tile in the instance template, and the receiver draws it on that tile in their copy. Members on an older Partybase get the sender's own tile, as before.
+
+## Party heartbeat
+
+From Party Heartbeat: an icon over a party member who disconnected, plus an optional sound and RuneLite notification.
+
+- **How it works:** each member sends a heartbeat every game tick. One who goes quiet for **Ticks before alert** (4) while still listed as logged in has lost their connection. The icon stays for **Alert for (ticks)** (15). Logging out or hopping sends a goodbye first, so that is not a disconnect.
+- **Who sends:** **Send heartbeat** is On, Hardcore only (hardcore and hardcore group ironmen) or Off. Only members who send are watched.
+- **On a relay server** every Partybase message shows its sender is connected, so the heartbeat is only sent on ticks with no other message.
+- **Alerts** fire once per disconnect, and by default only for members on your screen (setting: Alert for members out of view).
+
+## Party potions
+
+From Party Potion Tracker, inside raids only (Chambers of Xeric, Theatre of Blood, Tombs of Amascut, The Fractured Archive).
+
+- **Highlights:** raid potions and supplies on the ground, in their owner's colour: yours, party members' and (off by default) ones nobody claimed. Pick an outline, corner markers or a dot.
+- **Owner colours** come from the member's name, so everyone sees the same colour for a member.
+- **Pickups:** when someone picks up a potion another member dropped, a chat line says so ("Bob picked up a Prayer potion(3) dropped by Al!"). Turn it off with **Pickup message**.
+
+## Vengeance
+
+From VengeGuard: the **Cast Vengeance Other** right-click option is hidden on ironmen, who can't receive it, and on party members whose Vengeance is already active. Party members' Vengeance comes from Partybase's party data, so this also works on a relay server.
+
+## Chambers of Xeric: Ice Demon kindling
+
+From Team Kindling Tracker. In the Ice Demon room:
+
+- **Count above braziers:** how much kindling the whole party has put in each brazier. Kindling that leaves your inventory counts for the brazier nearest you, unless you just dropped it.
+- **Party kindling panel** and **Count above heads** (both off by default): how much kindling each member carries, until the demon thaws.
+- Counts start from zero each time you enter the room. Each member sends running totals, so a missed message or someone joining late is corrected by the next one.
+
+## Tombs of Amascut: Kephri poopers
+
+From Who's Gonna Poop: whose turn it is to take Kephri's dung attack.
+
+- **Who:** members take turns in the order of the raid's party orbs, which is the same for everyone, so every client shows the same poopers without party messages. One or two poop at a time (setting: Poopers at a time).
+- **Showing it:** the poopers' party orbs turn brown and a **Next poop** panel names them.
+- **Next phase:** press **Next phase hotkey** (set it in the settings) to move on to the next members. It only works in Kephri's room. A pooper who dies passes their turn to the next living member.
 
 ## Party leader and marked targets
 
@@ -190,9 +238,14 @@ All settings are in the Partybase config panel, in these sections:
 | Party server | Server URL and key for a custom relay server; empty uses RuneLite's party server |
 | Party info | Sidebar icon, party controls, passphrase, expanding members, virtual levels, worlds, the not-in-a-party reminder |
 | DPS: party | Sharing, counting others, raid party and own party, auto boss report, leave on logout, chat colour |
-| DPS: overlay | Show overlay, compact mode, max bars, width, hide when empty, your bar colour, overall meter, boss meter, simple defence label, hit chance, Max hit column |
+| DPS: overlay | Show overlay, compact mode, max bars, width, hide when empty, your bar colour, overall meter, boss meter, Max hit column |
 | Metronome, Metronome: ... | Show metronome, sync with party leader, and Visual Metronome's display, colour, cycle and hotkey settings |
 | Pings, Pings: Alerts, Pings: Compatibility | Ping hotkey, hotkey-only wheel, quick ping, duration, sounds and volume, chat lines, minimap blips, alert cooldown, vanilla fallback |
+| Party heartbeat | Who sends a heartbeat, ticks before an alert and how long it shows, icon and size, notification, sound and volume |
+| Party potions | Highlight my, party and unknown potions, highlight style, outline width, pickup message |
+| Vengeance | Hide Cast Vengeance Other on ironmen and on members who already have Vengeance |
+| CoX: Ice Demon kindling | Track kindling, counts above braziers and heads, party panel, colours and font size |
+| ToA: Kephri poopers | Track poopers, 1 or 2 at a time, next phase hotkey, brown orbs, Next poop panel |
 | Defence: general to Defence: effect info boxes | Defence tracker display, info boxes, text and icons, colours, magic defence, effect info boxes |
 
 ## How party data travels
@@ -201,27 +254,32 @@ All party data goes through a party server: RuneLite's, or your own relay server
 
 | Message | What it carries |
 | --- | --- |
-| RuneLite's party data (`PartyData`) | Name, HP, prayer, energy, spec, skills, inventory, equipment, prayers, rune pouch, quiver. Sent by RuneLite on its party, and by Partybase on a relay server |
+| RuneLite's party data (`PartyData`) | Name, HP, prayer, energy, spec, Vengeance, skills, inventory, equipment, prayers, rune pouch, quiver. Sent by RuneLite on its party, and by Partybase on a relay server |
 | `PartybaseBatchedChange` | Stamina, poison, disease, world, spellbook, available and unlocked prayers |
 | `PartybaseDpsUpdate` | Your hits, healing and damage taken, once per game tick while fighting |
-| `PartybaseDpsPartyMessage` | Join times, leader changes, kicks, and marks |
+| `PartybaseDpsPartyMessage` | Join times, leader changes and marks |
 | `PartybaseDefence*` | Defence specs, encounter state, Red Keris timer |
 | `PartybaseTilePack` | A shared tile pack, in parts |
 | `PartybaseTilePackRemove` | Unshare a pack, or (leader) clear every shared pack |
 | `PartybasePartyTiles` | The leader's party tiles: set, put, remove or clear |
 | `PartybaseMetronomeSync` | The leader's metronome: on each cycle start, setting change or reset, and every 10 ticks |
-| `PartybasePing` | A ping: its type and tile |
+| `PartybasePing` | A ping: its type, its tile and, in instances, its instance template tile |
+| `PartybaseHeartbeat` | Still connected, once a tick (on a relay only on otherwise quiet ticks), or goodbye on logout and hops |
+| `PartybasePotionDrop` | A raid potion you dropped: item, tile and owner |
+| `PartybasePotionPickup` | A tracked raid potion was picked up, and by whom |
+| `PartybaseKindlingBraziers` | Your running kindling total in each Ice Demon brazier |
+| `PartybaseKindlingInventory` | How much kindling you carry |
 | `SpecialCounterUpdate` | Defence-draining specs, in RuneLite's Special Attack Counter format |
 | `PartyChatMessage` | Fight and boss reports, shown as party chat |
 | `UserSync` | Sent after joining, asking everyone to resend their full state |
 
 On a relay server, each message is wrapped as `{"t":"<type>","d":{...}}`. The server forwards it unchanged.
 
-RuneLite parties have no leader role. Each client works out the leader from Partybase's messages, and only accepts marks and kicks from that leader. Anyone with the passphrase can join, so share it only with your party.
+RuneLite parties have no leader role. Each client works out the leader from Partybase's messages, and only accepts marks from that leader. Anyone with the passphrase can join, so share it only with your party.
 
 ## Overlapping plugins
 
-When you log in, or turn a plugin on while Partybase runs, Partybase checks for plugins whose feature it already has: Hub Party Panel, GoldenDPS, RuneLite's DPS Counter, Better Party Defence, Party Defence Tracker, Visual Metronome and Better Pings. If one is on, a chat line says so ("Partybase: GoldenDPS is also on. Both add a DPS meter overlay and side panel, so you may see them twice. Turn one off in the plugin list."), once per plugin per session. Turn it off with **Party info > Warn about overlapping plugins**.
+When you log in, or turn a plugin on while Partybase runs, Partybase checks for plugins whose feature it already has: Hub Party Panel, GoldenDPS, RuneLite's DPS Counter, Better Party Defence, Party Defence Tracker, Visual Metronome, Better Pings, Instance Party Pings, Party Heartbeat, Party Potion Tracker, VengeGuard, Team Kindling Tracker and Who's Gonna Poop. If one is on, a chat line says so ("Partybase: GoldenDPS is also on. Both add a DPS meter overlay and side panel, so you may see them twice. Turn one off in the plugin list."), once per plugin per session. Turn it off with **Party info > Warn about overlapping plugins**.
 
 ## Network use
 
@@ -253,9 +311,14 @@ To let friends test without a dev setup, build one runnable jar with `gradlew sh
 - `com.matthewloller.partybase`: the plugin, its config and the sidebar panel. The `data` and `ui` packages hold the Party info code from Party Panel.
 - `party`: `PartyLink`, the one party API every feature uses. It is backed by RuneLite's party or a relay server, and posts Partybase party events (`party.events`) in both cases. No other package uses RuneLite's `PartyService`, `WSClient` or party events.
 - `dps`: the DPS meter, party leader and marked targets (`DpsModule`), from GoldenDPS.
-- `defence`: the defence tracker (`DefenceModule`), from Better Party Defence.
+- `defence`: the defence tracker (`DefenceModule`), from Better Party Defence. It is the only defence tracking: the Targets tab and the spec planner (`DefencePlanner`) read its numbers and drain rules.
 - `metronome`: the tick metronome (`MetronomeModule`), from Visual Metronome.
 - `pings`: party pings (`PingModule`), from Better Pings.
+- `heartbeat`: disconnect detection (`HeartbeatModule`), from Party Heartbeat.
+- `potions`: raid potion owners and pickups (`PotionModule`), from Party Potion Tracker.
+- `vengeance`: hiding Cast Vengeance Other (`VengeGuardModule`), from VengeGuard.
+- `kindling`: Ice Demon kindling (`KindlingModule`), from Team Kindling Tracker.
+- `kephri`: the Kephri pooper rotation (`KephriModule`, `PoopRotation`), from Who's Gonna Poop.
 - `targets`: the Targets tab (`TargetsModule`): `MonsterData` (monster stats), `PartyGear` (spec weapons), and the 3D model renderer in `targets.render`, from Model Popout.
 - `tiles`: tile pack sharing and party tiles (`TileModule`, `PartyTiles`); `TilePacksSource` reads the Tile Packs plugin's data, and `SharedTilesOverlay` is ported from it.
 
@@ -276,6 +339,6 @@ Because Partybase can connect to a server RuneLite doesn't run, its Plugin Hub e
 
 ## Credits and licences
 
-Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955), Better Pings (ocean), Model Popout (sfahey) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
+Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955), Better Pings (ocean), Instance Party Pings (willzero123), Party Heartbeat (elkcarc, JaccodR), Party Potion Tracker (DTKBRS), VengeGuard (SirTowliee), Team Kindling Tracker (Zootum), Who's Gonna Poop (ElOsoGroso), Model Popout (sfahey) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
 
-Better Party Defence includes code derived from OSParty; see `LICENSE-OSPARTY.txt` and `ATTRIBUTION-better-party-defence.md`. GoldenDPS's boss list comes from RuneLite's DPS Counter plugin. The Targets tab's monster stats (`monsterdata.csv`) come from the Monster Stats plugin (Koitere, BSD 2-Clause), also built from Old School RuneScape Wiki data. GoldenDPS's monster stats (`npc_stats.tsv`) come from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki) (CC BY-NC-SA 3.0).
+Better Party Defence includes code derived from OSParty; see `LICENSE-OSPARTY.txt` and `ATTRIBUTION-better-party-defence.md`. GoldenDPS's boss list comes from RuneLite's DPS Counter plugin. Monster stats (`monsterdata.csv`) come from the Monster Stats plugin (Koitere, BSD 2-Clause), also built from Old School RuneScape Wiki data.

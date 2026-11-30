@@ -167,6 +167,22 @@ public class DefenceModule implements PartybaseModule
 		return owner;
 	}
 
+	/**
+	 * A target's Defence by the tracker's rules, for the Targets tab. Client thread.
+	 * @param world the world of the target's NPC index
+	 * @return null for monsters the tracker does not support
+	 */
+	public DefenceLevels levelsOf(int world, int npcIndex, String name)
+	{
+		CombatStats live = world == client.getWorld() ? defenceTracker.trackedStats(npcIndex) : null;
+		if (live != null)
+		{
+			return DefenceLevels.of(live, true);
+		}
+		BossDefence boss = BossDefence.matchingNpcName(name);
+		return boss == null ? null : DefenceLevels.of(defenceTracker.initialStats(boss.trackingType()), false);
+	}
+
 	@Override
 	public void startUp(PartybasePlugin plugin)
 	{

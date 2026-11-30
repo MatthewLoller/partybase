@@ -35,7 +35,6 @@ public class ChatNotifierTest
 	{
 		assertTrue(ChatNotifier.isInfo("<col=00bed2>Partybase: you joined party \"hey\".</col>"));
 		assertFalse(ChatNotifier.isInfo("<col=c27c00>Partybase: Kurt left the party.</col>"));
-		assertFalse(ChatNotifier.isInfo("<col=d42020>Partybase: you were removed from the party.</col>"));
 		assertFalse(ChatNotifier.isInfo("<col=00bed2>Another plugin: hello</col>"));
 		assertFalse(ChatNotifier.isInfo(null));
 	}

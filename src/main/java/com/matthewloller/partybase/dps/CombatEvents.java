@@ -28,17 +28,13 @@ package com.matthewloller.partybase.dps;
 import com.matthewloller.partybase.PartybaseConfig;
 import com.matthewloller.partybase.dps.model.AttackSource;
 import com.matthewloller.partybase.dps.model.CannonHits;
-import com.matthewloller.partybase.dps.model.DefenceDrains;
 import com.matthewloller.partybase.dps.model.Fight;
 import com.matthewloller.partybase.dps.model.FightTracker;
 import com.matthewloller.partybase.dps.model.HitAttributor;
 import com.matthewloller.partybase.dps.model.PlayerKind;
-import com.matthewloller.partybase.dps.model.SoulreaperStacks;
 import com.matthewloller.partybase.dps.model.TargetMatcher;
 import com.matthewloller.partybase.party.PartyLink;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.runelite.api.Actor;
@@ -52,7 +48,6 @@ import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.SpotanimID;
 import net.runelite.api.gameval.VarPlayerID;
-import net.runelite.api.gameval.VarbitID;
 
 /**
  * Turns hitsplats into damage for the fight, and attacks (animations, spell casts, special
@@ -72,46 +67,9 @@ class CombatEvents
 	private final BarrowsTracker barrows;
 	private final PartyManager party;
 	private final PartyUpdates partyUpdates;
-	private final DefenceDrains defence;
 
 	private final HitAttributor attributor = new HitAttributor();
 	private final AttackSource attackSource = new AttackSource();
-	/** The flying graphics of the elemental strike, bolt, blast, wave and surge spells. */
-	private static final Map<Integer, String> ELEMENT_OF_PROJECTILE = new HashMap<>();
-
-	static
-	{
-		int[][] byElement =
-		{
-			{
-				SpotanimID.WINDSTRIKE_TRAVEL, SpotanimID.WINDBOLT_TRAVEL, SpotanimID.WINDBLAST_TRAVEL,
-				SpotanimID.WINDWAVE_TRAVEL, SpotanimID.WINDSURGE_TRAVEL
-			},
-			{
-				SpotanimID.WATERSTRIKE_TRAVEL, SpotanimID.WATERBOLT_TRAVEL, SpotanimID.WATERBLAST_TRAVEL,
-				SpotanimID.WATERWAVE_TRAVEL, SpotanimID.WATERSURGE_TRAVEL
-			},
-			{
-				SpotanimID.EARTHSTRIKE_TRAVEL, SpotanimID.EARTHBOLT_TRAVEL, SpotanimID.EARTHBLAST_TRAVEL,
-				SpotanimID.EARTHWAVE_TRAVEL, SpotanimID.EARTHSURGE_TRAVEL
-			},
-			{
-				SpotanimID.FIRESTRIKE_TRAVEL, SpotanimID.FIREBOLT_TRAVEL, SpotanimID.FIREBLAST_TRAVEL,
-				SpotanimID.FIREWAVE_TRAVEL, SpotanimID.FIRESURGE_TRAVEL
-			}
-		};
-		String[] elements = {"air", "water", "earth", "fire"};
-		for (int i = 0; i < elements.length; i++)
-		{
-			for (int id : byElement[i])
-			{
-				ELEMENT_OF_PROJECTILE.put(id, elements[i]);
-			}
-		}
-	}
-
-	private static final String DEMONBANE = "demonbane";
-
 	/** DROPCANNON value while your cannon stands. */
 	private static final int CANNON_SET_UP = 4;
 	/** Client cycles (20 ms) per game tick. */
@@ -119,12 +77,6 @@ class CombatEvents
 
 	private int lastSpecEnergy = -1;
 	private final CannonHits cannon = new CannonHits();
-	/** Your last autocast spell: its element, or "demonbane"; and the autocast spell you had then. */
-	private String spellElement;
-	private int spellElementAutocast;
-	/** Mark of Darkness is on: demonbane spells hit demons better. */
-	private boolean markOfDarkness;
-	private final SoulreaperStacks soulreaper = new SoulreaperStacks();
 	/** The spec orb at the last tick: it turns off when the spec is done. */
 	private boolean specOrbOn;
 	/** Projectiles already seen: a projectile moves many times. */
@@ -133,7 +85,7 @@ class CombatEvents
 
 	CombatEvents(Client client, PartyLink partyLink, PartybaseConfig config, FightTracker tracker, Bosses bosses,
 		TargetMatcher matcher, LocalHealing healing, BarrowsTracker barrows, PartyManager party,
-		PartyUpdates partyUpdates, DefenceDrains defence, MarkedTarget marked)
+		PartyUpdates partyUpdates, MarkedTarget marked)
 	{
 		this.marked = marked;
 		this.client = client;
@@ -146,7 +98,6 @@ class CombatEvents
 		this.barrows = barrows;
 		this.party = party;
 		this.partyUpdates = partyUpdates;
-		this.defence = defence;
 	}
 
 	void hitsplatApplied(Actor actor, Hitsplat hitsplat)
@@ -191,7 +142,6 @@ class CombatEvents
 			tracker.playerHit(now, Names.localName(client), PlayerKind.LOCAL, key, npc.getId(), name, boss, amount, miss,
 				source);
 			tracker.seenHit(now, key, npc.getId(), name, boss, amount);
-			defence.hit(tick, key, npc.getId(), name, Names.localName(client), source, amount, miss);
 			barrows.hit(now, name);
 			if (boss)
 			{
@@ -264,7 +214,6 @@ class CombatEvents
 			String weapon = healing.weaponName();
 			attackSource.attack(tick, weapon);
 			boolean spec = specOrbOn || client.getVarpValue(VarPlayerID.SA_ATTACK) == 1;
-			soulreaper.attack(tick, weapon, spec);
 			if (spec && weapon != null && weapon.startsWith("Soulreaper axe"))
 			{
 				// its spec costs no energy, so the energy drop below does not see it
@@ -290,7 +239,6 @@ class CombatEvents
 	/** A drop in special attack energy means a special attack was used. Drained stats come back slowly. */
 	void tick(int tick)
 	{
-		defence.restore(tick);
 		specOrbOn = client.getVarpValue(VarPlayerID.SA_ATTACK) == 1;
 		int spec = client.getVarpValue(VarPlayerID.SA_ENERGY);
 		if (lastSpecEnergy >= 0 && spec < lastSpecEnergy)
@@ -307,83 +255,13 @@ class CombatEvents
 		lastSpecEnergy = -1;
 		cannon.clear();
 		seenProjectiles.clear();
-		spellElement = null;
-		markOfDarkness = false;
-	}
-
-	/** Mark of Darkness starts and ends with a game message. */
-	void gameMessage(String message)
-	{
-		if (message.startsWith("You have placed a Mark of Darkness upon yourself"))
-		{
-			markOfDarkness = true;
-		}
-		else if (message.startsWith("Your Mark of Darkness has"))
-		{
-			markOfDarkness = false;
-		}
-	}
-
-	boolean markOfDarkness()
-	{
-		return markOfDarkness;
-	}
-
-	int soulreaperStacks()
-	{
-		return soulreaper.stacks(client.getTickCount());
-	}
-
-	/** The spell you cast by clicking it, or null when you attack with your weapon or autocast. */
-	String clickedSpell()
-	{
-		return attackSource.clickedSpell(client.getTickCount());
-	}
-
-	/** "fire", "water", "earth" or "air" while you autocast that element, else null. */
-	String autocastElement()
-	{
-		String spell = autocastSpell();
-		return DEMONBANE.equals(spell) ? null : spell;
-	}
-
-	/** You autocast a demonbane spell. */
-	boolean autocastDemonbane()
-	{
-		return DEMONBANE.equals(autocastSpell());
-	}
-
-	private String autocastSpell()
-	{
-		int autocast = client.getVarbitValue(VarbitID.AUTOCAST_SPELL);
-		return autocast != 0 && autocast == spellElementAutocast ? spellElement : null;
-	}
-
-	/** Demonbane spells fly no projectile: the cast graphic on you shows them. */
-	void graphicChanged(Actor actor)
-	{
-		if (actor == client.getLocalPlayer() && (actor.hasSpotAnim(SpotanimID.INFERIOR_DEMONBANE_CAST_SPOTANIM)
-			|| actor.hasSpotAnim(SpotanimID.SUPERIOR_DEMONBANE_CAST_SPOTANIM)
-			|| actor.hasSpotAnim(SpotanimID.DARK_DEMONBANE_CAST_SPOTANIM)))
-		{
-			spellElement = DEMONBANE;
-			spellElementAutocast = client.getVarbitValue(VarbitID.AUTOCAST_SPELL);
-		}
 	}
 
 	/**
 	 * A cannonball from your cannon: remember when it lands, so its hit counts as the cannon's.
-	 * An elemental spell of yours: remember its element for the hit chance.
 	 */
 	void projectileMoved(Projectile p)
 	{
-		String element = ELEMENT_OF_PROJECTILE.get(p.getId());
-		if (element != null && p.getSourceActor() == client.getLocalPlayer())
-		{
-			spellElement = element;
-			spellElementAutocast = client.getVarbitValue(VarbitID.AUTOCAST_SPELL);
-			return;
-		}
 		if (!isCannonball(p.getId()) || !seenProjectiles.add(p) || !(p.getTargetActor() instanceof NPC)
 			|| client.getVarpValue(VarPlayerID.DROPCANNON) != CANNON_SET_UP)
 		{

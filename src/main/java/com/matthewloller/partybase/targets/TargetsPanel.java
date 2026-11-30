@@ -24,7 +24,7 @@
  */
 package com.matthewloller.partybase.targets;
 
-import com.matthewloller.partybase.dps.model.DefencePlanner;
+import com.matthewloller.partybase.defence.DefencePlanner;
 import com.matthewloller.partybase.dps.model.Format;
 import com.matthewloller.partybase.dps.model.TargetMeters;
 import java.awt.BorderLayout;

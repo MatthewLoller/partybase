@@ -33,6 +33,9 @@ import com.matthewloller.partybase.data.events.PartyMiscChange;
 import com.matthewloller.partybase.data.events.PartybaseBatchedChange;
 import com.matthewloller.partybase.defence.DefenceModule;
 import com.matthewloller.partybase.dps.DpsModule;
+import com.matthewloller.partybase.heartbeat.HeartbeatModule;
+import com.matthewloller.partybase.kephri.KephriModule;
+import com.matthewloller.partybase.kindling.KindlingModule;
 import com.matthewloller.partybase.metronome.MetronomeModule;
 import com.matthewloller.partybase.party.PartyLink;
 import com.matthewloller.partybase.party.PartybaseMember;
@@ -42,10 +45,12 @@ import com.matthewloller.partybase.party.events.PartybasePartyChanged;
 import com.matthewloller.partybase.party.events.PartybaseUserPart;
 import com.matthewloller.partybase.party.events.PartybaseUserSync;
 import com.matthewloller.partybase.pings.PingModule;
+import com.matthewloller.partybase.potions.PotionModule;
 import com.matthewloller.partybase.targets.TargetsModule;
 import com.matthewloller.partybase.tiles.TileModule;
 import com.matthewloller.partybase.ui.PlayerPanel;
 import com.matthewloller.partybase.ui.prayer.PrayerSprites;
+import com.matthewloller.partybase.vengeance.VengeGuardModule;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.time.Instant;
@@ -86,9 +91,7 @@ import net.runelite.client.party.PartyDataService;
 import net.runelite.client.party.PartyDataType;
 import net.runelite.client.party.messages.UserSync;
 import net.runelite.client.plugins.Plugin;
-import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
-import net.runelite.client.plugins.slayer.SlayerPlugin;
 import net.runelite.client.task.Schedule;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
@@ -99,13 +102,11 @@ import net.runelite.client.util.ImageUtil;
 @Slf4j
 @PluginDescriptor(
 	name = "Partybase",
-	description = "Party side panel with member info and a party DPS meter",
-	tags = {"party", "group", "dps", "damage", "meter", "boss", "pvm", "raid"},
+	description = "All-in-one party plugin: member info, DPS meter, defence tracking, pings and raid helpers",
+	tags = {"party", "group", "dps", "damage", "meter", "boss", "pvm", "raid", "cox", "toa", "pings", "vengeance"},
 	// names the data folder: .runelite/plugin-data/partybase
 	internalName = "partybase"
 )
-// the DPS hit chance counts the slayer helmet on the task that RuneLite's Slayer plugin knows
-@PluginDependency(SlayerPlugin.class)
 public class PartybasePlugin extends Plugin
 {
 	private static final BufferedImage ICON = ImageUtil.loadImageResource(PartybasePlugin.class, "icon.png");
@@ -180,6 +181,25 @@ public class PartybasePlugin extends Plugin
 	@Inject
 	private TargetsModule targets;
 
+	@Inject
+	private HeartbeatModule heartbeat;
+
+	/** Raid potions on the ground by owner (ported from Party Potion Tracker). */
+	@Inject
+	private PotionModule potions;
+
+	/** Hides Cast Vengeance Other when it would be wasted (ported from VengeGuard). */
+	@Inject
+	private VengeGuardModule vengeGuard;
+
+	/** CoX Ice Demon kindling (ported from Team Kindling Tracker). */
+	@Inject
+	private KindlingModule kindling;
+
+	/** ToA Kephri pooper rotation (ported from Who's Gonna Poop). */
+	@Inject
+	private KephriModule kephri;
+
 	/** Warns when a plugin whose feature Partybase has is also on. */
 	@Inject
 	private OverlapCheck overlapCheck;
@@ -219,7 +239,7 @@ public class PartybasePlugin extends Plugin
 	{
 		// the party first: the modules register their messages with it
 		partyLink.startUp();
-		modules = Arrays.asList(dps, defence, metronome, tiles, pings, targets, overlapCheck);
+		modules = Arrays.asList(dps, defence, metronome, tiles, pings, targets, heartbeat, potions, vengeGuard, kindling, kephri, overlapCheck);
 		for (PartybaseModule module : modules)
 		{
 			module.startUp(this);

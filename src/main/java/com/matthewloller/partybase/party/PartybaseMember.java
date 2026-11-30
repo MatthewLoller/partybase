@@ -50,6 +50,9 @@ public interface PartybaseMember
 
 	int getSpecEnergy();
 
+	/** Vengeance is cast on them and has not rebounded yet. */
+	boolean isVengeanceActive();
+
 	int getStatBase(Skill skill);
 
 	int getStatBoost(Skill skill);

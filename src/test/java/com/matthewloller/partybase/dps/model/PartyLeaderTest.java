@@ -128,26 +128,6 @@ public class PartyLeaderTest
 	}
 
 	@Test
-	public void onlyTheLeaderCanKickYou()
-	{
-		PartyLeader l = new PartyLeader();
-		l.joined(50, 1000);
-		l.announce(20, 20);
-		assertFalse("not the leader", l.acceptKick(30, 50));
-		assertFalse("kick for someone else", l.acceptKick(20, 60));
-		assertTrue(l.acceptKick(20, 50));
-	}
-
-	@Test
-	public void theLeaderCannotKickThemself()
-	{
-		PartyLeader l = new PartyLeader();
-		l.joined(50, 1000);
-		l.tick(5000, Collections.singletonList(50L));
-		assertFalse(l.acceptKick(50, 50));
-	}
-
-	@Test
 	public void leavingForgetsEverything()
 	{
 		PartyLeader l = new PartyLeader();

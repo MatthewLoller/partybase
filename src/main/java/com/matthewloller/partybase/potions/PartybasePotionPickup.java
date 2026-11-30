@@ -1,5 +1,6 @@
 /*
- * Copyright (c) 2026, tjeerocka <https://github.com/tjeerocka>
+ * Copyright (c) 2025, DTKBRS
+ * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -22,48 +23,22 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.matthewloller.partybase.dps.model;
+package com.matthewloller.partybase.potions;
 
-import static org.junit.Assert.assertEquals;
-import org.junit.Test;
+import lombok.EqualsAndHashCode;
+import lombok.Value;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.client.party.messages.PartyMemberMessage;
 
-public class SoulreaperStacksTest
+/**
+ * A tracked raid potion was picked up, and by whom. Ported from Party Potion Tracker. The party server identifies messages by class name, which must therefore
+ * never change.
+ */
+@Value
+@EqualsAndHashCode(callSuper = true)
+public class PartybasePotionPickup extends PartyMemberMessage
 {
-	private final SoulreaperStacks souls = new SoulreaperStacks();
-
-	@Test
-	public void oneStackPerAttackUpToFive()
-	{
-		for (int i = 0; i < 7; i++)
-		{
-			souls.attack(10 + i * 4, "Soulreaper axe", false);
-		}
-		assertEquals(5, souls.stacks(40));
-	}
-
-	@Test
-	public void theSpecUsesAllStacks()
-	{
-		souls.attack(10, "Soulreaper axe", false);
-		souls.attack(14, "Soulreaper axe", false);
-		souls.attack(18, "Soulreaper axe", true);
-		assertEquals(0, souls.stacks(19));
-	}
-
-	@Test
-	public void oneStackIsLostEvery50TicksWithoutAttacking()
-	{
-		souls.attack(10, "Soulreaper axe", false);
-		souls.attack(14, "Soulreaper axe", false);
-		assertEquals(2, souls.stacks(63));
-		assertEquals(1, souls.stacks(64));
-		assertEquals(0, souls.stacks(114));
-	}
-
-	@Test
-	public void otherWeaponsDoNotGiveStacks()
-	{
-		souls.attack(10, "Abyssal whip", false);
-		assertEquals(0, souls.stacks(11));
-	}
+	int itemId;
+	WorldPoint point;
+	String picker;
 }

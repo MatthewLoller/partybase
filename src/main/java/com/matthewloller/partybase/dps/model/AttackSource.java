@@ -47,7 +47,6 @@ public class AttackSource
 	private String spell;
 	private int spellTick = -1;
 	private String lastAttack;
-	private boolean lastAttackWasSpell;
 	private int attackTick = -1;
 	private String specWeapon;
 	private int specTick = -1;
@@ -63,23 +62,10 @@ public class AttackSource
 	/** Your attack animation started. */
 	public void attack(int tick, String weapon)
 	{
-		lastAttackWasSpell = spell != null && tick - spellTick <= SPELL_TICKS && tick >= spellTick;
-		lastAttack = lastAttackWasSpell ? spell : weaponName(weapon);
+		boolean castSpell = spell != null && tick - spellTick <= SPELL_TICKS && tick >= spellTick;
+		lastAttack = castSpell ? spell : weaponName(weapon);
 		spell = null;
 		attackTick = tick;
-	}
-
-	/**
-	 * The spell you cast by clicking it: the one you just clicked, or the one of your last attack while you
-	 * keep casting; null when you attack with your weapon (or autocast).
-	 */
-	public String clickedSpell(int tick)
-	{
-		if (spell != null && tick - spellTick <= SPELL_TICKS && tick >= spellTick)
-		{
-			return spell;
-		}
-		return lastAttackWasSpell && tick - attackTick <= ATTACK_TICKS ? lastAttack : null;
 	}
 
 	/** Your spec energy went down. */

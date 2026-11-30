@@ -70,7 +70,16 @@ public class OverlapCheck implements PartybaseModule
 			new Known("net.betterpartydefence.BetterPartyDefencePlugin", "Better Party Defence", "defence readouts over bosses"),
 			new Known("com.partydefencetracker.DefenceTrackerPlugin", "Party Defence Tracker", "defence readouts over bosses"),
 			new Known("com.visualmetronome.VisualMetronomePlugin", "Visual Metronome", "metronome overlays and hotkeys"),
-			new Known("com.leaguepings.LeaguePingsPlugin", "Better Pings", "an Alt+click ping wheel"));
+			new Known("com.leaguepings.LeaguePingsPlugin", "Better Pings", "an Alt+click ping wheel"),
+			new Known("com.instancepartypings.InstancePartyPingsPlugin", "Instance Party Pings",
+				"pings shown across instances"),
+			new Known("com.PartyHeartbeat.PartyHeartbeatPlugin", "Party Heartbeat", "disconnect icons and alerts"),
+			new Known("com.PartyPotionTracker.PotionTrackerPlugin", "Party Potion Tracker",
+				"raid potion highlights and pickup messages"),
+			new Known("com.sirtowliee.vengeguard.VengeGuardPlugin", "VengeGuard", "hiding Cast Vengeance Other"),
+			new Known("com.teamkindlingtracker.TeamKindlingTrackerPlugin", "Team Kindling Tracker",
+				"Ice Demon kindling counts"),
+			new Known("com.whosgonnapoop.WhosGonnaPoop", "Who's Gonna Poop", "Kephri pooper orbs"));
 
 	@Inject
 	private PluginManager pluginManager;

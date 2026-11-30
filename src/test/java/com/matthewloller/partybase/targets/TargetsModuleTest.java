@@ -28,8 +28,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.matthewloller.partybase.defence.DefenceLevels;
+import com.matthewloller.partybase.defence.DefenceModule;
 import com.matthewloller.partybase.dps.DpsModule;
 import com.matthewloller.partybase.party.PartyLink;
 import java.lang.reflect.Field;
@@ -45,6 +49,7 @@ public class TargetsModuleTest
 {
 	private final TargetsModule module = new TargetsModule();
 	private final DpsModule dps = mock(DpsModule.class);
+	private final DefenceModule defence = mock(DefenceModule.class);
 
 	private static DpsModule.TargetRef ref(String key, String name, long at)
 	{
@@ -61,6 +66,7 @@ public class TargetsModuleTest
 		when(dps.metersByTarget(anyLong())).thenReturn(Collections.emptyMap());
 		set("client", mock(Client.class));
 		set("dps", dps);
+		set("defence", defence);
 		set("partyLink", party);
 		set("monsters", MonsterData.parse(Collections.emptyList()));
 	}
@@ -95,6 +101,25 @@ public class TargetsModuleTest
 		when(dps.leaderTarget()).thenReturn(ref("1:5", "Rex", 400));
 		module.buildCards();
 		assertEquals("the leader switching target moves the focus", "1:5", module.focusKey());
+	}
+
+	@Test
+	public void defenceComesFromTheTrackerThenTheMonsterData() throws Exception
+	{
+		// npc id 1: Defence level 150 in the monster data
+		List<String> rows = Collections.singletonList(
+				"Rex,,,0,0,0,0,0,0,0,1,0,Crush,0,255,255,255,150,0,0,4");
+		set("monsters", MonsterData.parse(rows));
+		when(defence.levelsOf(eq(1), anyInt(), anyString())).thenReturn(null);
+		when(defence.levelsOf(1, 2, "Nex")).thenReturn(new DefenceLevels(260, 182, 250, false, false, true));
+		when(dps.fightTargets(anyInt())).thenReturn(Arrays.asList(ref("1:2", "Nex", 20), ref("1:3", "Rex", 10)));
+
+		List<TargetsModule.Card> cards = module.buildCards();
+		assertEquals("the tracker's live value", 182, cards.get(0).defenceNow);
+		assertEquals(250, cards.get(0).floor);
+		assertEquals("not tracked: its Defence level", 150, cards.get(1).defenceNow);
+		assertEquals(150, cards.get(1).defenceBase);
+		assertEquals(0, cards.get(1).floor);
 	}
 
 	@Test

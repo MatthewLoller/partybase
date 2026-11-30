@@ -25,7 +25,6 @@
 package com.matthewloller.partybase.dps;
 
 import com.matthewloller.partybase.PartybaseConfig;
-import com.matthewloller.partybase.dps.model.DefenceDrains;
 import com.matthewloller.partybase.dps.model.Fight;
 import com.matthewloller.partybase.dps.model.FightTracker;
 import com.matthewloller.partybase.dps.model.HealType;
@@ -83,12 +82,11 @@ class PartyUpdates
 	private final FightTracker tracker;
 	private final Bosses bosses;
 	private final TargetMatcher matcher;
-	private final DefenceDrains defence;
 
 	private PartybaseDpsUpdate outgoing = new PartybaseDpsUpdate();
 
 	PartyUpdates(Client client, PartyLink partyLink, PartyManager party, PartybaseConfig config,
-		FightTracker tracker, Bosses bosses, TargetMatcher matcher, DefenceDrains defence)
+		FightTracker tracker, Bosses bosses, TargetMatcher matcher)
 	{
 		this.client = client;
 		this.partyLink = partyLink;
@@ -97,7 +95,6 @@ class PartyUpdates
 		this.tracker = tracker;
 		this.bosses = bosses;
 		this.matcher = matcher;
-		this.defence = defence;
 	}
 
 	void addHit(PartybaseDpsUpdate.Hit hit)
@@ -193,7 +190,6 @@ class PartyUpdates
 				String targetKey = partyTargetKey(update.world, hit, name);
 				tracker.playerHit(now, name, PlayerKind.PARTY, targetKey, hit.npcId, npcName, boss, hit.amount, hit.miss,
 					source);
-				defence.hit(client.getTickCount(), targetKey, hit.npcId, npcName, name, source, hit.amount, hit.miss);
 			}
 		}
 		Fight current = tracker.getCurrent();

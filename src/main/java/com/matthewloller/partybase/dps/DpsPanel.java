@@ -101,15 +101,12 @@ class DpsPanel extends JPanel
 		String endReason;
 		int fights;
 		long startMs;
-		DpsPartyPanel.View party = new DpsPartyPanel.View();
 		/** Boss damage over the boss time; null without a boss or in boss-only mode. */
 		FightReport bossReport;
 		/** {label, value} lines comparing a boss kill with the personal bests. */
 		List<String[]> killLines = new ArrayList<>();
 		/** In a raid: {boss, time, "PB 1:50" / "NEW PB!" / ""} for every boss so far. */
 		List<String[]> bossTimes = new ArrayList<>();
-		/** {label, value} lines of the monsters whose defence special attacks lowered. */
-		List<String[]> defence = new ArrayList<>();
 		/** Every monster, raid and Barrows run with its personal bests and stats, last kill first. */
 		List<MonsterStats.Entry> monsters = new ArrayList<>();
 		List<KillRates.Rate> killRates = new ArrayList<>();
@@ -148,7 +145,6 @@ class DpsPanel extends JPanel
 		MONSTERS(false),
 		FIGHT(true),
 		BOSS_TIMES(true),
-		DEFENCE(true),
 		PLAYERS(true),
 		TARGETS(false),
 		MONSTER_STATS(false);
@@ -165,11 +161,6 @@ class DpsPanel extends JPanel
 
 	private final DpsModule plugin;
 	private final JComboBox<Choice> fightBox = new JComboBox<>();
-	/**
-	 * GoldenDPS's own party tab (join by name, who runs the plugin, kick). Not shown: the Party info tab has
-	 * the party controls. Kept up to date so it can be merged into Party info later.
-	 */
-	private final DpsPartyPanel partyPanel;
 	private final SidebarMeter meter;
 	private final JPanel markList = new JPanel();
 	private final JButton clearMarks;
@@ -190,7 +181,6 @@ class DpsPanel extends JPanel
 	DpsPanel(DpsModule plugin, DpsOverlay overlay)
 	{
 		this.plugin = plugin;
-		this.partyPanel = new DpsPartyPanel(plugin);
 		this.meter = new SidebarMeter(overlay);
 		this.clearMarks = button("Clear all", "Remove every marked target", () -> plugin.clearMark(null));
 		setBorder(new EmptyBorder(8, 8, 8, 8));
@@ -361,11 +351,6 @@ class DpsPanel extends JPanel
 		markList.repaint();
 	}
 
-	void setPartyName(String name)
-	{
-		partyPanel.setPartyName(name);
-	}
-
 	void update(Data d)
 	{
 		updating = true;
@@ -374,7 +359,6 @@ class DpsPanel extends JPanel
 			updateChoices(d.choices);
 			bossOnlyBox.setSelected(d.bossOnly);
 			updateMarks(d.marks, d.canMark);
-			partyPanel.update(d.party);
 		}
 		finally
 		{
@@ -478,11 +462,6 @@ class DpsPanel extends JPanel
 		{
 			content.add(Box.createVerticalStrut(4));
 			content.add(FightCards.bossTimes(d.bossTimes));
-		}
-		if (!d.defence.isEmpty() && addHeading("Defence", Part.DEFENCE, 0))
-		{
-			content.add(Box.createVerticalStrut(4));
-			content.add(FightCards.lines(d.defence));
 		}
 
 		List<FightReport.PlayerRow> rows = new ArrayList<>(r.getRows());

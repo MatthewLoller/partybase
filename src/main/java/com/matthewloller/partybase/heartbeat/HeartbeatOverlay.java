@@ -1,5 +1,6 @@
 /*
- * Copyright (c) 2026, tjeerocka <https://github.com/tjeerocka>
+ * Copyright (c) 2021, elkcarc, JaccodR
+ * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -22,83 +23,70 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.matthewloller.partybase.dps;
+package com.matthewloller.partybase.heartbeat;
 
-import com.matthewloller.partybase.dps.model.TargetMatcher;
-import java.awt.Color;
+import com.matthewloller.partybase.PartybaseConfig;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.util.EnumMap;
 import java.util.Map;
-import javax.inject.Inject;
+import java.util.Set;
 import net.runelite.api.Client;
-import net.runelite.api.NPC;
+import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.WorldView;
-import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayUtil;
+import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.Text;
 
-/** Draws above monsters their defence after special attacks lowered it, and your hit chance. */
-class DefenceOverlay extends Overlay
+/** The disconnect icon over each party member who stopped sending heartbeats (ported from Party Heartbeat). */
+class HeartbeatOverlay extends Overlay
 {
-	/** Above the health bar. */
-	/** At the monster's feet: above its head is where the defence tracker's readout goes. */
-	private static final int AT_FEET = 0;
-	private static final int LINE_HEIGHT = 14;
-	private static final Color DEFENCE_COLOR = new Color(255, 255, 0);
-
 	private final Client client;
-	private final DpsModule plugin;
+	private final HeartbeatModule module;
+	private final PartybaseConfig config;
+	private final Map<HeartbeatIconSize, BufferedImage> icons = new EnumMap<>(HeartbeatIconSize.class);
 
-	@Inject
-	DefenceOverlay(Client client, DpsModule plugin)
+	HeartbeatOverlay(Client client, HeartbeatModule module, PartybaseConfig config)
 	{
 		this.client = client;
-		this.plugin = plugin;
+		this.module = module;
+		this.config = config;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 	}
 
 	@Override
-	public Dimension render(Graphics2D g)
+	public Dimension render(Graphics2D graphics)
 	{
-		Map<String, String[]> labels = plugin.defenceLabels();
+		Set<String> gone = module.disconnectedNames();
 		WorldView wv = client.getTopLevelWorldView();
-		if (labels.isEmpty() || wv == null)
+		if (!config.heartbeatOverlay() || gone.isEmpty() || wv == null)
 		{
 			return null;
 		}
-		g.setFont(FontManager.getRunescapeSmallFont());
-		for (NPC npc : wv.npcs())
+		BufferedImage icon = icon(config.heartbeatIconSize());
+		for (Player p : wv.players())
 		{
-			String[] lines = npc == null ? null : labels.get(TargetMatcher.key(client.getWorld(), npc.getIndex()));
-			if (lines != null)
+			if (p != null && p.getName() != null && gone.contains(Text.toJagexName(p.getName())))
 			{
-				draw(g, npc, lines);
+				Point at = p.getCanvasImageLocation(icon, p.getLogicalHeight() / 2);
+				if (at != null)
+				{
+					OverlayUtil.renderImageLocation(graphics, at, icon);
+				}
 			}
 		}
 		return null;
 	}
 
-	/** The first line in yellow, the others in white below it. */
-	private void draw(Graphics2D g, NPC npc, String[] lines)
+	private BufferedImage icon(HeartbeatIconSize size)
 	{
-		int height = AT_FEET;
-		Point top = npc.getCanvasTextLocation(g, lines[0], height);
-		if (top == null)
-		{
-			return;
-		}
-		for (int i = 0; i < lines.length; i++)
-		{
-			Point centered = npc.getCanvasTextLocation(g, lines[i], height);
-			if (centered != null)
-			{
-				Point at = new Point(centered.getX(), top.getY() + i * LINE_HEIGHT);
-				OverlayUtil.renderTextLocation(g, at, lines[i], i == 0 ? DEFENCE_COLOR : Color.WHITE);
-			}
-		}
+		return icons.computeIfAbsent(size,
+				s -> ImageUtil.loadImageResource(HeartbeatOverlay.class, "icon" + s.pixels + ".png"));
 	}
 }

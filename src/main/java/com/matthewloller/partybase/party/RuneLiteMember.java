@@ -77,6 +77,12 @@ final class RuneLiteMember implements PartybaseMember
 	}
 
 	@Override
+	public boolean isVengeanceActive()
+	{
+		return member.isVengeanceActive();
+	}
+
+	@Override
 	public int getSpecEnergy()
 	{
 		return member.getSpecEnergy();

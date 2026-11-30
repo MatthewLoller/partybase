@@ -29,11 +29,10 @@ import com.google.gson.annotations.SerializedName;
 import net.runelite.client.party.messages.PartyMemberMessage;
 
 /**
- * Party control, since RuneLite parties have no leader or kick:
+ * Party control, since RuneLite parties have no leader:
  * <ul>
  * <li>{@code hi}: a member runs Partybase and names the leader it knows (0 if none)</li>
  * <li>{@code leader}: the leader announces itself</li>
- * <li>{@code kick}: the leader asks the {@link #target} member to leave</li>
  * <li>{@code bye}: the member leaves now (the party server keeps listing it for minutes)</li>
  * <li>{@code here}: answer to {@code hi} from members who don't lead, so the new member learns join times</li>
  * <li>{@code mark}: the leader marks the NPC {@link #npcKey} as a target with {@link #icon}, or changes its icon</li>
@@ -47,7 +46,6 @@ public class PartybaseDpsPartyMessage extends PartyMemberMessage
 {
 	static final String HI = "hi";
 	static final String LEADER = "leader";
-	static final String KICK = "kick";
 	static final String BYE = "bye";
 	static final String HERE = "here";
 	static final String MARK = "mark";
@@ -57,7 +55,6 @@ public class PartybaseDpsPartyMessage extends PartyMemberMessage
 	public int version = 1;
 	public String type;
 	public long leader;
-	public long target;
 	/** When the sender joined the party, epoch ms on its clock; 0 = unknown. */
 	public long since;
 	/** Marked target: world:npcIndex, see TargetMatcher.key. */
@@ -71,10 +68,9 @@ public class PartybaseDpsPartyMessage extends PartyMemberMessage
 	{
 	}
 
-	PartybaseDpsPartyMessage(String type, long leader, long target)
+	PartybaseDpsPartyMessage(String type, long leader)
 	{
 		this.type = type;
 		this.leader = leader;
-		this.target = target;
 	}
 }

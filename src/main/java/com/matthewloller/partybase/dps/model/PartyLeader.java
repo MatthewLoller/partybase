@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Who leads the party. RuneLite parties have no leader and no kick, so Partybase keeps its own:
+ * Who leads the party. RuneLite parties have no leader, so Partybase keeps its own:
  * <ul>
  * <li>Alone in a new party (nobody else after {@link #WAIT_MS}): you are the leader.</li>
  * <li>Joining a party: the leader tells you ({@link #announce}).</li>
@@ -41,8 +41,6 @@ import java.util.Set;
  * <li>The leader leaves: the same rule picks the next one.</li>
  * <li>The leader can hand over to another Partybase member ({@link #handOver}).</li>
  * </ul>
- * Only the leader can kick, and only players who run Partybase can be kicked
- * (their Partybase leaves the party).
  */
 public class PartyLeader
 {
@@ -212,12 +210,6 @@ public class PartyLeader
 			}
 		}
 		return best;
-	}
-
-	/** Should you leave because of this kick? Only when the leader kicks you. */
-	public boolean acceptKick(long sender, long target)
-	{
-		return local != 0 && target == local && sender == leader && sender != local;
 	}
 
 	public long getLeader()

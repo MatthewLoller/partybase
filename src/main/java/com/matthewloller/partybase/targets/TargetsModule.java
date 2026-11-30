@@ -26,9 +26,10 @@ package com.matthewloller.partybase.targets;
 
 import com.matthewloller.partybase.PartybaseModule;
 import com.matthewloller.partybase.PartybasePlugin;
+import com.matthewloller.partybase.defence.DefenceLevels;
+import com.matthewloller.partybase.defence.DefenceModule;
+import com.matthewloller.partybase.defence.DefencePlanner;
 import com.matthewloller.partybase.dps.DpsModule;
-import com.matthewloller.partybase.dps.model.DefencePlanner;
-import com.matthewloller.partybase.dps.model.NpcStats;
 import com.matthewloller.partybase.dps.model.TargetMeters;
 import com.matthewloller.partybase.party.PartyLink;
 import java.awt.Color;
@@ -88,6 +89,9 @@ public class TargetsModule implements PartybaseModule
 
 	@Inject
 	private DpsModule dps;
+
+	@Inject
+	private DefenceModule defence;
 
 	@Inject
 	private PartyLink partyLink;
@@ -340,19 +344,43 @@ public class TargetsModule implements PartybaseModule
 	private void fill(Card c, List<DefencePlanner.Member> party, Map<String, List<TargetMeters.Meter>> meters)
 	{
 		c.stats = monsters.get(c.npcId);
-		NpcStats.Npc npc = dps.npcStats(c.npcId, c.name);
-		if (npc != null)
+		DefenceLevels levels = defenceOf(c);
+		if (levels != null)
 		{
-			c.defenceBase = npc.defence;
-			c.floor = npc.defenceFloor();
-			int lowered = dps.loweredDefence(c.key);
-			c.defenceNow = lowered >= 0 ? lowered : npc.defence;
-			DefencePlanner planner = new DefencePlanner(c.name, npc.defence, npc.is("demon"), c.floor);
+			c.defenceBase = levels.base;
+			c.floor = levels.floor;
+			c.defenceNow = levels.current;
+			DefencePlanner planner = DefencePlanner.of(c.name, levels);
 			c.best = planner.best(c.defenceNow, party);
 			c.allAtOnce = planner.allAtOnce(c.defenceNow, party);
 			c.fewest = planner.fewestPossible(c.defenceNow);
 			c.carriers = DefencePlanner.carriers(party);
 		}
 		c.meters = meters.getOrDefault(c.key, new ArrayList<>());
+	}
+
+	/**
+	 * The card's defence from the defence tracker (live for bosses it follows); for other monsters their Defence
+	 * level from the monster data, with no floor. Null when neither knows it.
+	 */
+	private DefenceLevels defenceOf(Card c)
+	{
+		int colon = c.key.indexOf(':');
+		try
+		{
+			int world = Integer.parseInt(c.key.substring(0, colon));
+			int npcIndex = Integer.parseInt(c.key.substring(colon + 1));
+			DefenceLevels tracked = defence.levelsOf(world, npcIndex, c.name);
+			if (tracked != null)
+			{
+				return tracked;
+			}
+		}
+		catch (NumberFormatException | IndexOutOfBoundsException ignored)
+		{
+			// not a world:npcIndex key: use the monster data
+		}
+		int level = c.stats == null ? -1 : MonsterData.level(c.stats.defence);
+		return level < 0 ? null : new DefenceLevels(level, level, 0, false, false, false);
 	}
 }

@@ -48,7 +48,7 @@ import net.runelite.api.WorldView;
 import net.runelite.client.config.ConfigManager;
 
 /**
- * Everything about the RuneLite party: joining and leaving, the Partybase leader and kick,
+ * Everything about the RuneLite party: joining and leaving, the Partybase leader,
  * chat notices, the automatic raid party, and which members are in your instance.
  * All methods run on the client thread.
  */
@@ -58,17 +58,11 @@ class PartyManager
 {
 	/** A member counts as running Partybase for this long after their last update. */
 	private static final long REPORTER_MS = 120_000;
-	/**
-	 * Kicked members are hidden at once, for this long: the party server may list them a little longer.
-	 * Members who said bye stay hidden until the server drops them, which can take minutes.
-	 */
-	private static final long KICK_HIDE_MS = 120_000;
 	/** After a logout you stay in the party this long, to pick another world on the login screen. */
 	static final long LEAVE_AFTER_LOGOUT_MS = 10_000;
 	/** A remembered raid party is kept over a client restart for this long (a long CoX raid). */
 	private static final long REMEMBER_MS = 2 * 60 * 60_000;
 	private static final String RAID_PARTY_KEY = "raidParty";
-	private static final String LAST_PARTY_KEY = "lastParty";
 
 	private final Client client;
 	private final PartyLink partyLink;
@@ -94,7 +88,7 @@ class PartyManager
 	private long localMemberId;
 	/** Read by the logout timer, which runs off the client thread. */
 	private volatile long loggedOutAtMs;
-	/** You left or were kicked: no own party until the next login. */
+	/** You left: no own party until the next login. */
 	private boolean ownPartyStopped;
 	/** A boss fight (or Barrows run) started: make your own party if you are in none. */
 	private boolean ownPartyWanted;
@@ -103,9 +97,6 @@ class PartyManager
 	/** Partybase changed the party since the last tick. */
 	private volatile boolean changedByUs;
 	private boolean rememberedLoaded;
-	/** The last party you were in, for the Rejoin button. Kept over a client restart. */
-	private String lastPartyName;
-	private boolean lastPartyLoaded;
 	private String rememberedSaved;
 
 	@Inject
@@ -132,54 +123,6 @@ class PartyManager
 		return partyLink.isInParty() && partyLink.getLocalMember() != null;
 	}
 
-	void join(String name)
-	{
-		if (partyLink.isInParty())
-		{
-			return;
-		}
-		changeParty(name);
-		chat.info("you joined party \"" + name + "\".");
-	}
-
-	/** A random name for a new party, or null when you are in a party already. */
-	String randomName()
-	{
-		return partyLink.isInParty() ? null : partyLink.generatePassphrase().replace('-', ' ');
-	}
-
-	/** Join the last party you were in again. */
-	void rejoin()
-	{
-		String name = lastParty();
-		if (name != null)
-		{
-			join(name);
-		}
-	}
-
-	/** The last party you were in, or null. Your own party is left out: nobody else is in it. */
-	String lastParty()
-	{
-		if (!lastPartyLoaded)
-		{
-			lastPartyLoaded = true;
-			lastPartyName = configManager.getConfiguration(PartybaseConfig.STATE_GROUP, LAST_PARTY_KEY);
-		}
-		return lastPartyName;
-	}
-
-	private void rememberLastParty()
-	{
-		String current = partyLink.isInParty() ? partyLink.getPartyPassphrase() : null;
-		if (current == null || RaidParty.isOwn(current) || current.equals(lastParty()))
-		{
-			return;
-		}
-		lastPartyName = current;
-		configManager.setConfiguration(PartybaseConfig.STATE_GROUP, LAST_PARTY_KEY, current);
-	}
-
 	void leave()
 	{
 		if (partyLink.isInParty())
@@ -188,19 +131,6 @@ class PartyManager
 			changeParty(null);
 			chat.info("you left the party.");
 		}
-	}
-
-	void kick(long memberId, String name)
-	{
-		if (!leader.isLeader() || !partyLink.isInParty())
-		{
-			chat.info("only the party leader can kick.");
-			return;
-		}
-		partyLink.send(message(PartybaseDpsPartyMessage.KICK, memberId));
-		hidden.put(memberId, System.currentTimeMillis() + KICK_HIDE_MS);
-		notices.kicked(memberId);
-		chat.kicked("you removed " + name + " from the party.");
 	}
 
 	private void changeParty(String passphrase)
@@ -299,37 +229,12 @@ class PartyManager
 					}
 				}
 				break;
-			case PartybaseDpsPartyMessage.KICK:
-				onKick(m);
-				break;
 			case PartybaseDpsPartyMessage.BYE:
 				hidden.put(m.getMemberId(), Long.MAX_VALUE);
 				onMemberLeft(m.getMemberId());
 				break;
 			default:
 				break;
-		}
-	}
-
-	private void onKick(PartybaseDpsPartyMessage m)
-	{
-		leader.sawPlugin(m.getMemberId());
-		String by = memberName(m.getMemberId());
-		String bySuffix = by != null ? " by " + by + "." : ".";
-		if (leader.acceptKick(m.getMemberId(), m.target))
-		{
-			ownPartyStopped = true;
-			changeParty(null);
-			chat.kicked("you were removed from the party" + bySuffix);
-		}
-		else if (m.leader == m.getMemberId() && m.leader == leader.getLeader())
-		{
-			notices.kicked(m.target);
-			String who = memberName(m.target);
-			if (who != null)
-			{
-				chat.kicked(who + " was removed from the party" + bySuffix);
-			}
 		}
 	}
 
@@ -387,7 +292,6 @@ class PartyManager
 	{
 		updateInstanceMates();
 		watchOwnParty();
-		rememberLastParty();
 		updateRaidParty(inRaid);
 		updateOwnParty();
 		updateMembership(now);
@@ -595,47 +499,6 @@ class PartyManager
 		chat.info("you are in your own party now, so boss reports also work solo (setting: Own party).");
 	}
 
-	DpsPartyPanel.View view(String localName)
-	{
-		DpsPartyPanel.View v = new DpsPartyPanel.View();
-		v.inParty = partyLink.isInParty();
-		v.lastParty = lastParty();
-		if (!v.inParty)
-		{
-			return v;
-		}
-		v.code = partyLink.getPartyPassphrase();
-		v.youLead = leader.isLeader();
-		v.autoLabel = RaidParty.isOwn(v.code) ? "Own party" : RaidParty.isAuto(v.code) ? "Raid party" : null;
-
-		long now = System.currentTimeMillis();
-		PartybaseMember local = partyLink.getLocalMember();
-		for (PartybaseMember m : partyLink.getMembers())
-		{
-			if (hidden.containsKey(m.getMemberId()))
-			{
-				continue;
-			}
-			DpsPartyPanel.Member row = new DpsPartyPanel.Member();
-			row.id = m.getMemberId();
-			row.you = local != null && m.getMemberId() == local.getMemberId();
-			String name = Names.clean(m.getDisplayName());
-			// no name and logged out: a connection the party server has not dropped yet (a closed client)
-			if (!row.you && name == null && !m.isLoggedIn())
-			{
-				continue;
-			}
-			row.name = name != null ? name : row.you ? localName : "(joining...)";
-			row.online = m.isLoggedIn();
-			row.leader = m.getMemberId() == leader.getLeader();
-			row.hasPlugin = row.you || leader.hasPlugin(m.getMemberId()) || (name != null && isReporter(name, now));
-			v.members.add(row);
-		}
-		v.members.sort((a, b) -> a.leader != b.leader ? (a.leader ? -1 : 1)
-			: a.you != b.you ? (a.you ? -1 : 1) : a.name.compareToIgnoreCase(b.name));
-		return v;
-	}
-
 	private String memberNameOr(long memberId, String fallback)
 	{
 		String name = memberName(memberId);
@@ -674,7 +537,7 @@ class PartyManager
 		}
 		if (isLeader())
 		{
-			PartybaseDpsPartyMessage m = message(PartybaseDpsPartyMessage.UNMARK, 0);
+			PartybaseDpsPartyMessage m = message(PartybaseDpsPartyMessage.UNMARK);
 			m.npcKey = npcKey;
 			partyLink.send(m);
 		}
@@ -694,7 +557,7 @@ class PartyManager
 		{
 			return;
 		}
-		PartybaseDpsPartyMessage m = message(PartybaseDpsPartyMessage.MARK, 0);
+		PartybaseDpsPartyMessage m = message(PartybaseDpsPartyMessage.MARK);
 		m.npcKey = mark.key;
 		m.npcId = mark.npcId;
 		m.npcName = mark.name;
@@ -754,13 +617,13 @@ class PartyManager
 	{
 		if (inParty())
 		{
-			partyLink.send(message(type, 0));
+			partyLink.send(message(type));
 		}
 	}
 
-	private PartybaseDpsPartyMessage message(String type, long target)
+	private PartybaseDpsPartyMessage message(String type)
 	{
-		PartybaseDpsPartyMessage m = new PartybaseDpsPartyMessage(type, leader.getLeader(), target);
+		PartybaseDpsPartyMessage m = new PartybaseDpsPartyMessage(type, leader.getLeader());
 		m.since = leader.getJoinedMs();
 		return m;
 	}

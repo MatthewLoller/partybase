@@ -120,6 +120,11 @@ public class PartyLink
 	/** RuneLite party members wrapped once, so the same member is the same object. */
 	private final Map<Long, RuneLiteMember> wrapped = new ConcurrentHashMap<>();
 
+	/** When each member's last relay message arrived (epoch ms); read by the party heartbeat. */
+	private final Map<Long, Long> lastHeard = new ConcurrentHashMap<>();
+	/** When we last sent a relay message (epoch ms). */
+	private volatile long lastSentMs;
+
 	// ---- relay state; generation guards against callbacks from an old socket ----
 	private final Map<Long, RelayMember> relayMembers = new ConcurrentHashMap<>();
 	private volatile String serverUrl;
@@ -338,6 +343,22 @@ public class PartyLink
 			return;
 		}
 		ws.send(text);
+		lastSentMs = System.currentTimeMillis();
+	}
+
+	/**
+	 * On a relay: when this member's last message of any kind arrived (epoch ms), or 0. Every relay message shows the
+	 * member is still connected. On RuneLite's party this is always 0: its messages don't pass through here.
+	 */
+	public long lastHeardFrom(long memberId)
+	{
+		return lastHeard.getOrDefault(memberId, 0L);
+	}
+
+	/** On a relay: when we last sent any message (epoch ms), or 0. */
+	public long lastSentMs()
+	{
+		return lastSentMs;
 	}
 
 	// ---- settings ----
@@ -519,6 +540,7 @@ public class PartyLink
 			}
 		}
 		relayMembers.clear();
+		lastHeard.clear();
 	}
 
 	private synchronized void scheduleRetry(int gen, String reason)
@@ -719,6 +741,7 @@ public class PartyLink
 		{
 			return;
 		}
+		lastHeard.put(from, System.currentTimeMillis());
 		PartyMemberMessage message = gson.fromJson(envelope.get("d"), cls);
 		message.setMemberId(from);
 		switch (type)

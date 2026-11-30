@@ -1,4 +1,5 @@
 /*
+ * Copyright (c) 2026, willzero123 <willzerodev@gmail.com> (instance template tile, from Instance Party Pings)
  * Copyright (c) 2026, ocean <https://github.com/oshaunbeck>
  * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
  * All rights reserved.
@@ -44,4 +45,9 @@ public class PartybasePing extends PartyMemberMessage
 	// pingType deserializes to null on clients that don't know a (future) enum value
 	private final PingType pingType;
 	private final WorldPoint point;
+	/**
+	 * The tile in instance template coordinates, or null outside instances. Lets a ping line up in another copy of
+	 * the same instance (Colosseum, Inferno, raids). Older Partybase versions ignore it and use {@link #point}.
+	 */
+	private final WorldPoint template;
 }

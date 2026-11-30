@@ -30,8 +30,11 @@
 package com.matthewloller.partybase;
 
 import com.matthewloller.partybase.dps.model.MeterMode;
+import com.matthewloller.partybase.heartbeat.HeartbeatIconSize;
+import com.matthewloller.partybase.heartbeat.HeartbeatSend;
 import com.matthewloller.partybase.metronome.FontTypes;
 import com.matthewloller.partybase.pings.QuickPing;
+import com.matthewloller.partybase.potions.PotionStyle;
 import java.awt.Color;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -233,7 +236,7 @@ public interface PartybaseConfig extends Config
 	@ConfigItem(
 		keyName = "chatColor",
 		name = "Chat color",
-		description = "The color of Partybase messages in your chatbox (leaving and kicks stay orange and red)",
+		description = "The color of Partybase messages in your chatbox (leaving stays orange)",
 		position = 7,
 		section = partySection
 	)
@@ -364,32 +367,6 @@ public interface PartybaseConfig extends Config
 	default boolean bossMeter()
 	{
 		return true;
-	}
-
-	@ConfigItem(
-		keyName = "showDefence",
-		name = "Simple defence label",
-		description = "At a monster's feet: a short \"Def 120 / 246\" line after special attacks that lower it. Off by"
-			+ " default: the Defence tracker sections below show defence in more detail.",
-		position = 8,
-		section = overlaySection
-	)
-	default boolean showDefence()
-	{
-		return false;
-	}
-
-	@ConfigItem(
-		keyName = "showHitChance",
-		name = "Hit chance",
-		description = "At the monster's feet: your chance to hit it with a normal attack, from your levels, prayers,"
-			+ " gear and attack style",
-		position = 9,
-		section = overlaySection
-	)
-	default boolean showHitChance()
-	{
-		return false;
 	}
 
 	@ConfigItem(
@@ -1647,6 +1624,19 @@ public interface PartybaseConfig extends Config
 	@Units(Units.SECONDS)
 	@ConfigItem(
 		section = pingsSection,
+		keyName = "instancePings",
+		name = "Ping across instances",
+		description = "Pings from party members in another copy of the same instance (Colosseum, Inferno, raids) show on"
+			+ " the same tile in yours",
+		position = 5
+	)
+	default boolean instancePings()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		section = pingsSection,
 		keyName = "pingDuration",
 		name = "Ping duration",
 		description = "How long pings stay visible in the scene and on the minimap.",
@@ -1751,5 +1741,202 @@ public interface PartybaseConfig extends Config
 	default boolean vanillaFallback()
 	{
 		return false;
+	}
+
+	@ConfigSection(name = "Party heartbeat", description = "Shows when party members disconnect (from Party Heartbeat)", position = 70, closedByDefault = true)
+	String heartbeatSection = "heartbeat";
+
+	@ConfigItem(keyName = "heartbeatSend", name = "Send heartbeat", description = "Who sends a heartbeat each tick so the party can tell when you disconnect. Hardcore only: just hardcore (group) ironmen", position = 1, section = heartbeatSection)
+	default HeartbeatSend heartbeatSend()
+	{
+		return HeartbeatSend.ON;
+	}
+
+	@Range(min = 2, max = 50)
+	@ConfigItem(keyName = "heartbeatTicks", name = "Ticks before alert", description = "Game ticks without a heartbeat before a member counts as disconnected", position = 2, section = heartbeatSection)
+	default int heartbeatTicks()
+	{
+		return 4;
+	}
+
+	@Range(min = 1, max = 200)
+	@ConfigItem(keyName = "heartbeatTimeout", name = "Alert for (ticks)", description = "How long the disconnect icon stays, in ticks, after which the member counts as gone", position = 3, section = heartbeatSection)
+	default int heartbeatTimeout()
+	{
+		return 15;
+	}
+
+	@ConfigItem(keyName = "heartbeatOverlay", name = "Disconnect icon", description = "An icon over the head of a disconnected party member", position = 4, section = heartbeatSection)
+	default boolean heartbeatOverlay()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "heartbeatIconSize", name = "Icon size", description = "Size of the disconnect icon in pixels", position = 5, section = heartbeatSection)
+	default HeartbeatIconSize heartbeatIconSize()
+	{
+		return HeartbeatIconSize.TWENTY;
+	}
+
+	@ConfigItem(keyName = "heartbeatAllMembers", name = "Alert for members out of view", description = "Also alert for party members you can't see; off: only ones on your screen", position = 6, section = heartbeatSection)
+	default boolean heartbeatAllMembers()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "heartbeatNotify", name = "RuneLite notification", description = "A RuneLite notification when a member disconnects", position = 7, section = heartbeatSection)
+	default boolean heartbeatNotify()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "heartbeatSound", name = "Sound", description = "A sound when a member disconnects", position = 8, section = heartbeatSection)
+	default boolean heartbeatSound()
+	{
+		return true;
+	}
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(keyName = "heartbeatVolume", name = "Sound volume", description = "Volume of the disconnect sound", position = 9, section = heartbeatSection)
+	default int heartbeatVolume()
+	{
+		return 50;
+	}
+
+	@ConfigSection(name = "Party potions", description = "Raid potions on the ground, coloured by who dropped them (from Party Potion Tracker)", position = 72, closedByDefault = true)
+	String potionsSection = "potions";
+
+	@ConfigItem(keyName = "potionsOwn", name = "Highlight my potions", description = "Highlight raid potions you dropped", position = 1, section = potionsSection)
+	default boolean potionsOwn()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "potionsParty", name = "Highlight party potions", description = "Highlight raid potions party members dropped, in their colour", position = 2, section = potionsSection)
+	default boolean potionsParty()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "potionsUnknown", name = "Highlight unknown potions", description = "Highlight raid potions nobody in the party says they dropped", position = 3, section = potionsSection)
+	default boolean potionsUnknown()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "potionsStyle", name = "Highlight style", description = "How potions on the ground are highlighted", position = 4, section = potionsSection)
+	default PotionStyle potionsStyle()
+	{
+		return PotionStyle.OUTLINE;
+	}
+
+	@Range(min = 1, max = 6)
+	@ConfigItem(keyName = "potionsOutlineWidth", name = "Outline width", description = "Width of the outline and corner markers", position = 5, section = potionsSection)
+	default int potionsOutlineWidth()
+	{
+		return 2;
+	}
+
+	@ConfigItem(keyName = "potionsPickupChat", name = "Pickup message", description = "A chat line when someone picks up a potion another member dropped", position = 6, section = potionsSection)
+	default boolean potionsPickupChat()
+	{
+		return true;
+	}
+
+	@ConfigSection(name = "Vengeance", description = "Keeps Cast Vengeance Other off players who can't use it (from VengeGuard)", position = 74, closedByDefault = true)
+	String vengeSection = "vengeance";
+
+	@ConfigItem(keyName = "vengeHideIronmen", name = "Hide on ironmen", description = "Hide Cast Vengeance Other on ironman players, who can't receive it", position = 1, section = vengeSection)
+	default boolean vengeHideIronmen()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "vengeHideActive", name = "Hide when already active", description = "Hide Cast Vengeance Other on party members who already have Vengeance", position = 2, section = vengeSection)
+	default boolean vengeHideActive()
+	{
+		return true;
+	}
+
+	@ConfigSection(name = "CoX: Ice Demon kindling", description = "Kindling the team put in each Ice Demon brazier (from Team Kindling Tracker)", position = 80, closedByDefault = true)
+	String kindlingSection = "kindling";
+
+	@ConfigItem(keyName = "kindlingEnabled", name = "Track kindling", description = "Track kindling in the Chambers of Xeric Ice Demon room", position = 1, section = kindlingSection)
+	default boolean kindlingEnabled()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "kindlingBraziers", name = "Count above braziers", description = "The party's kindling total above each brazier", position = 2, section = kindlingSection)
+	default boolean kindlingBraziers()
+	{
+		return true;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "kindlingBrazierColor", name = "Brazier text colour", description = "Colour of the count above braziers", position = 3, section = kindlingSection)
+	default Color kindlingBrazierColor()
+	{
+		return Color.CYAN;
+	}
+
+	@ConfigItem(keyName = "kindlingPanel", name = "Party kindling panel", description = "A panel with how much kindling each member carries, until the demon thaws", position = 4, section = kindlingSection)
+	default boolean kindlingPanel()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "kindlingHeads", name = "Count above heads", description = "How much kindling each member carries, over their head, until the demon thaws", position = 5, section = kindlingSection)
+	default boolean kindlingHeads()
+	{
+		return false;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "kindlingHeadColor", name = "Head text colour", description = "Colour of the count over heads", position = 6, section = kindlingSection)
+	default Color kindlingHeadColor()
+	{
+		return Color.YELLOW;
+	}
+
+	@Range(min = 8, max = 60)
+	@ConfigItem(keyName = "kindlingHeadFontSize", name = "Head font size", description = "Font size of the count over heads", position = 7, section = kindlingSection)
+	default int kindlingHeadFontSize()
+	{
+		return 16;
+	}
+
+	@ConfigSection(name = "ToA: Kephri poopers", description = "Whose turn it is to take Kephri's dung attack (from Who's Gonna Poop)", position = 82, closedByDefault = true)
+	String kephriSection = "kephri";
+
+	@ConfigItem(keyName = "kephriEnabled", name = "Track poopers", description = "Track whose turn it is to take the dung attack at Kephri", position = 1, section = kephriSection)
+	default boolean kephriEnabled()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 2)
+	@ConfigItem(keyName = "kephriPoopers", name = "Poopers at a time", description = "How many members take the dung attack each phase (1 or 2)", position = 2, section = kephriSection)
+	default int kephriPoopers()
+	{
+		return 1;
+	}
+
+	@ConfigItem(keyName = "kephriNextHotkey", name = "Next phase hotkey", description = "Moves on to the next poopers; only works in Kephri's room", position = 3, section = kephriSection)
+	default Keybind kephriNextHotkey()
+	{
+		return Keybind.NOT_SET;
+	}
+
+	@ConfigItem(keyName = "kephriOrbs", name = "Brown party orbs", description = "Turn the poopers' party orbs brown", position = 4, section = kephriSection)
+	default boolean kephriOrbs()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "kephriPanel", name = "Next poop panel", description = "A panel naming the current poopers", position = 5, section = kephriSection)
+	default boolean kephriPanel()
+	{
+		return true;
 	}
 }

@@ -38,7 +38,6 @@ class ChatNotifier
 {
 	private static final String PREFIX = "Partybase: ";
 	private static final String LEAVE_COLOR = "c27c00";
-	private static final String KICK_COLOR = "d42020";
 
 	/** "<col=" plus six hex digits plus ">" */
 	private static final int COLOR_TAG_LENGTH = 12;
@@ -55,7 +54,7 @@ class ChatNotifier
 		this.config = config;
 	}
 
-	/** Info and good news (joined, raid started) in the color the player picked; leaving and kicks keep theirs. */
+	/** Info and good news (joined, raid started) in the color the player picked; leaving keeps its own. */
 	void info(String text)
 	{
 		send(colored(chatHex(), PREFIX + text));
@@ -64,11 +63,6 @@ class ChatNotifier
 	void left(String text)
 	{
 		send(colored(LEAVE_COLOR, PREFIX + text));
-	}
-
-	void kicked(String text)
-	{
-		send(colored(KICK_COLOR, PREFIX + text));
 	}
 
 	/** The chat color changed: give the info messages already in the chatbox the new color. Client thread. */
@@ -91,11 +85,11 @@ class ChatNotifier
 		client.refreshChat();
 	}
 
-	/** A Partybase message in the chat color (not a leave or kick, which keep their own colors). */
+	/** A Partybase message in the chat color (not a leave, which keeps its own color). */
 	static boolean isInfo(String text)
 	{
 		return text != null && text.startsWith("<col=") && text.startsWith(PREFIX, COLOR_TAG_LENGTH)
-			&& !text.startsWith(LEAVE_COLOR, 5) && !text.startsWith(KICK_COLOR, 5);
+			&& !text.startsWith(LEAVE_COLOR, 5);
 	}
 
 	private String chatHex()

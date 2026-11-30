@@ -27,7 +27,7 @@ package com.matthewloller.partybase.targets;
 import com.google.common.base.Strings;
 import com.matthewloller.partybase.data.GameItem;
 import com.matthewloller.partybase.data.PartyPlayer;
-import com.matthewloller.partybase.dps.model.DefencePlanner;
+import com.matthewloller.partybase.defence.DefencePlanner;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;

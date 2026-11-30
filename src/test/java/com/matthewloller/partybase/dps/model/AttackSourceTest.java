@@ -25,7 +25,6 @@
 package com.matthewloller.partybase.dps.model;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import org.junit.Test;
 
 public class AttackSourceTest
@@ -106,18 +105,5 @@ public class AttackSourceTest
 		s.castClicked(10, "Fire Surge");
 		s.attack(10 + AttackSource.SPELL_TICKS + 1, "Trident of the swamp");
 		assertEquals("Trident of the swamp", s.sourceForHit(35, "Trident of the swamp", true));
-	}
-
-	@Test
-	public void theSpellYouCastByHand()
-	{
-		AttackSource s = new AttackSource();
-		assertNull(s.clickedSpell(10));
-		s.castClicked(10, "Ice Barrage -> Vorkath");
-		assertEquals("clicked, not cast yet", "Ice Barrage", s.clickedSpell(11));
-		s.attack(12, "Kodai wand");
-		assertEquals("while you keep casting", "Ice Barrage", s.clickedSpell(15));
-		s.attack(20, "Kodai wand");
-		assertNull("you attack with your weapon again", s.clickedSpell(21));
 	}
 }

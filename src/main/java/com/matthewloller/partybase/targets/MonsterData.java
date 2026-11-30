@@ -155,6 +155,19 @@ public final class MonsterData
 		return new MonsterData(byId);
 	}
 
+	/** A level from the data as a number; -1 when unknown ("?"). */
+	public static int level(String value)
+	{
+		try
+		{
+			return Integer.parseInt(value.trim());
+		}
+		catch (NumberFormatException | NullPointerException e)
+		{
+			return -1;
+		}
+	}
+
 	/** The monster with this NPC id, or null. */
 	public Monster get(int npcId)
 	{

@@ -83,16 +83,6 @@ public class PartyNoticesTest
 	}
 
 	@Test
-	public void kickedMembersGetNoLeftNotice()
-	{
-		PartyNotices n = new PartyNotices();
-		n.tick(0, 1, members());
-		n.tick(10_000, 1, members(5, "Monster NRGs"));
-		n.kicked(5);
-		assertTrue(n.tick(12_000, 1, members()).isEmpty());
-	}
-
-	@Test
 	public void aNewPartyStartsQuietAgain()
 	{
 		PartyNotices n = new PartyNotices();

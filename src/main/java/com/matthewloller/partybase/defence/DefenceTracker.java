@@ -851,11 +851,7 @@ public class DefenceTracker
 	{
 		effects = null;
 		localTickAnchor = null;
-		stats = CombatStats.initial(
-				boss,
-				client.getVarbitValue(VarbitID.RAIDS_CLIENT_PARTYSIZE_SCALED),
-				client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1,
-				client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) == 1);
+		stats = initialStats(boss);
 	}
 
 	// A new phase can restore stats without ending the encounter.
@@ -1398,6 +1394,28 @@ public class DefenceTracker
 			return null;
 		}
 		return toDefenceState(bossIndex, bossName, bossType, stats);
+	}
+
+	// A copy of a tracked target's live stats; null when it is not tracked.
+	CombatStats trackedStats(int npcIndex)
+	{
+		if (bossType != null && npcIndex == bossIndex && stats.defence >= 0)
+		{
+			return stats.copy();
+		}
+		SavedState saved = tracked.get(npcIndex);
+		return saved == null || saved.bossType == null || saved.stats == null || saved.stats.defence < 0
+			? null : saved.stats.copy();
+	}
+
+	// The stats a new encounter with this boss starts from here (raid scaling included).
+	CombatStats initialStats(BossDefence boss)
+	{
+		return CombatStats.initial(
+				boss,
+				client.getVarbitValue(VarbitID.RAIDS_CLIENT_PARTYSIZE_SCALED),
+				client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1,
+				client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) == 1);
 	}
 
 	// Every concrete target retained in memory.

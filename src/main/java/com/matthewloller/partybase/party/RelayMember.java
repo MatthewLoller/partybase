@@ -45,6 +45,7 @@ final class RelayMember implements PartybaseMember
 	private volatile boolean loggedIn;
 	private volatile int runEnergy;
 	private volatile int specEnergy;
+	private volatile boolean vengeanceActive;
 	private volatile int[] statBase = new int[Skill.values().length];
 	private volatile int[] statBoost = new int[Skill.values().length];
 	private volatile Item[] inv;
@@ -81,6 +82,10 @@ final class RelayMember implements PartybaseMember
 		if (d.getSpecEnergy() != null)
 		{
 			specEnergy = d.getSpecEnergy();
+		}
+		if (d.getVengeanceActive() != null)
+		{
+			vengeanceActive = d.getVengeanceActive();
 		}
 		if (d.getInv() != null)
 		{
@@ -171,6 +176,12 @@ final class RelayMember implements PartybaseMember
 	public BufferedImage getAvatar()
 	{
 		return null;
+	}
+
+	@Override
+	public boolean isVengeanceActive()
+	{
+		return vengeanceActive;
 	}
 
 	@Override

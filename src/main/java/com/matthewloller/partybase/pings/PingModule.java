@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026, ocean <https://github.com/oshaunbeck>
+ * Copyright (c) 2026, willzero123 <willzerodev@gmail.com>
  * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
  * All rights reserved.
  *
@@ -35,6 +36,7 @@ import com.matthewloller.partybase.party.PartybaseMember;
 import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +51,8 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
 import net.runelite.api.Tile;
+import net.runelite.api.WorldView;
+import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.FocusChanged;
 import net.runelite.api.events.GameStateChanged;
@@ -363,7 +367,8 @@ public class PingModule implements PartybaseModule
 			? member.getDisplayName()
 			: "Party member";
 
-		addPing(ping.getPingType(), ping.getPoint(), name, false);
+		WorldPoint point = config.instancePings() ? localCopy(ping.getTemplate(), ping.getPoint()) : ping.getPoint();
+		addPing(ping.getPingType(), point, name, false);
 	}
 
 	private void sendPing(PingType type, WorldPoint point)
@@ -380,13 +385,53 @@ public class PingModule implements PartybaseModule
 
 		if (party.isInParty())
 		{
-			party.send(new PartybasePing(type, point));
+			party.send(new PartybasePing(type, point, templateOf(point)));
 			// RuneLite's own tile ping only exists on RuneLite's party
 			if (config.vanillaFallback() && !party.isRelay())
 			{
 				party.send(new TilePing(point));
 			}
 		}
+	}
+
+	/**
+	 * The ping's tile in instance template coordinates, or null outside instances (ported from Instance Party Pings,
+	 * BSD 2-Clause, Copyright (c) 2026, willzero123).
+	 */
+	private WorldPoint templateOf(WorldPoint point)
+	{
+		WorldView wv = client.getTopLevelWorldView();
+		if (wv == null || !wv.isInstance())
+		{
+			return null;
+		}
+		LocalPoint lp = LocalPoint.fromWorld(wv, point);
+		return lp == null ? null : WorldPoint.fromLocalInstance(client, lp, point.getPlane());
+	}
+
+	/**
+	 * Where a received ping goes here: its template tile in our copy of the instance (the copy on our plane closest
+	 * to us), or the sender's own tile when there is no template or we are not in that instance.
+	 */
+	private WorldPoint localCopy(WorldPoint template, WorldPoint fallback)
+	{
+		WorldView wv = client.getTopLevelWorldView();
+		Player me = client.getLocalPlayer();
+		if (template == null || wv == null || !wv.isInstance() || me == null)
+		{
+			return fallback;
+		}
+		Collection<WorldPoint> copies = WorldPoint.toLocalInstance(wv, template);
+		WorldPoint here = me.getWorldLocation();
+		WorldPoint best = null;
+		for (WorldPoint p : copies)
+		{
+			if (p.getPlane() == wv.getPlane() && (best == null || p.distanceTo2D(here) < best.distanceTo2D(here)))
+			{
+				best = p;
+			}
+		}
+		return best != null ? best : fallback;
 	}
 
 	private String localName()

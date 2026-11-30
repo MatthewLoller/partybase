@@ -1,5 +1,6 @@
 /*
- * Copyright (c) 2026, tjeerocka <https://github.com/tjeerocka>
+ * Copyright (c) 2021, elkcarc, JaccodR
+ * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -22,49 +23,21 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.matthewloller.partybase.dps.model;
+package com.matthewloller.partybase.heartbeat;
 
-import java.util.Locale;
+import lombok.EqualsAndHashCode;
+import lombok.Value;
+import net.runelite.client.party.messages.PartyMemberMessage;
 
 /**
- * The Soulreaper axe's soul stacks: one per attack (hit or miss), at most five; one is lost every 50 ticks
- * without an attack; its special attack (Behead) uses them all, for 12% more accuracy each. Client thread only.
+ * "Still connected", sent once a game tick (ported from Party Heartbeat). On a relay server it is only sent on ticks
+ * with no other Partybase message, since every message shows the sender is connected. {@code bye}: the sender is
+ * logging out or hopping, so its silence is not a disconnect. The party server identifies messages by class name,
+ * which must therefore never change.
  */
-public class SoulreaperStacks
+@Value
+@EqualsAndHashCode(callSuper = true)
+public class PartybaseHeartbeat extends PartyMemberMessage
 {
-	static final int MAX_STACKS = 5;
-	static final int DECAY_TICKS = 50;
-
-	private int stacks;
-	private int lastChangeTick;
-
-	/**
-	 * You attacked.
-	 * @param spec it was the special attack, which uses all stacks
-	 */
-	public void attack(int tick, String weapon, boolean spec)
-	{
-		decay(tick);
-		if (weapon == null || !weapon.toLowerCase(Locale.ROOT).startsWith("soulreaper axe"))
-		{
-			return;
-		}
-		stacks = spec ? 0 : Math.min(MAX_STACKS, stacks + 1);
-		lastChangeTick = tick;
-	}
-
-	public int stacks(int tick)
-	{
-		decay(tick);
-		return stacks;
-	}
-
-	private void decay(int tick)
-	{
-		while (stacks > 0 && tick - lastChangeTick >= DECAY_TICKS)
-		{
-			stacks--;
-			lastChangeTick += DECAY_TICKS;
-		}
-	}
+	boolean bye;
 }

@@ -30,7 +30,6 @@ import com.google.inject.Injector;
 import com.matthewloller.partybase.PartybaseConfig;
 import com.matthewloller.partybase.PartybaseModule;
 import com.matthewloller.partybase.PartybasePlugin;
-import com.matthewloller.partybase.dps.model.DefenceDrains;
 import com.matthewloller.partybase.dps.model.Fight;
 import com.matthewloller.partybase.dps.model.FightReport;
 import com.matthewloller.partybase.dps.model.FightTracker;
@@ -40,20 +39,16 @@ import com.matthewloller.partybase.dps.model.HealthWatcher;
 import com.matthewloller.partybase.dps.model.HistoryStore;
 import com.matthewloller.partybase.dps.model.KillCounts;
 import com.matthewloller.partybase.dps.model.MeterMode;
-import com.matthewloller.partybase.dps.model.NpcStats;
 import com.matthewloller.partybase.dps.model.PlayerKind;
 import com.matthewloller.partybase.dps.model.RaidPoints;
-import com.matthewloller.partybase.dps.model.RaidScaling;
 import com.matthewloller.partybase.dps.model.TargetMatcher;
 import com.matthewloller.partybase.dps.model.TargetMeters;
 import com.matthewloller.partybase.dps.model.TargetStats;
-import com.matthewloller.partybase.dps.model.WeaponStyles;
 import com.matthewloller.partybase.party.PartyLink;
 import com.matthewloller.partybase.party.events.PartybaseUserPart;
 import java.awt.Color;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.List;
@@ -82,7 +77,6 @@ import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
-import net.runelite.api.events.GraphicChanged;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuEntryAdded;
@@ -92,14 +86,11 @@ import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.ProjectileMoved;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.InventoryID;
-import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.events.ConfigChanged;
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.plugins.slayer.SlayerPluginService;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ColorUtil;
 import net.runelite.client.util.Filepath;
@@ -108,7 +99,6 @@ import net.runelite.client.util.Text;
 /**
  * Damage and healing meter, ported from GoldenDPS (BSD 2-Clause, Copyright (c) 2026, tjeerocka).
  * PartybasePlugin starts it, registers it on the event bus, and shows its panel in the DPS tab.
- * The plugin depends on the Slayer plugin for the slayer task used by the hit chance.
  * Game data is read and counted on the client thread; party messages
  * are moved there from the websocket thread, and the panel receives finished reports on the
  * Swing thread.
@@ -137,12 +127,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 
 
 
-
-	@Inject
-	private ItemManager itemManager;
-
-	@Inject
-	private SlayerPluginService slayer;
 
 	@Inject
 	private PartyLink partyLink;
@@ -183,26 +167,17 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	private RaidFights raids;
 	private PartyReports reports;
 	private MeterViews views;
-	private DefenceDrains defence;
-	private NpcStats npcStats;
-	private final RaidScaling raidScaling = new RaidScaling();
-	private TargetHitChance hitChance;
-	/** Your hit chance on the monster you attack, null when unknown; read by the panel. */
-	private volatile TargetHitChance.Result hitChanceCache;
 
 	/** Makes the overlays in startUp: they need this module, so they can't be injected into it. */
 	@Inject
 	private Injector injector;
 
 	private DpsOverlay overlay;
-	private DefenceOverlay defenceOverlay;
 	private MarkedTargetOverlay markedOverlay;
 	private DpsPanel panel;
 	private int ticks;
 	private volatile FightReport overlayCache;
 	private volatile BossMeter bossCache;
-	/** Target key to the lines above that NPC. */
-	private volatile Map<String, String[]> defenceCache = Collections.emptyMap();
 	/** Worked out on the client thread: the overlay must not read the fight history. */
 	private volatile boolean overallGoingOn;
 	private volatile boolean overallPaused;
@@ -214,11 +189,9 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		tracker.setListener(this);
 
 		overlay = injector.getInstance(DpsOverlay.class);
-		defenceOverlay = injector.getInstance(DefenceOverlay.class);
 		markedOverlay = injector.getInstance(MarkedTargetOverlay.class);
 
 		overlayManager.add(overlay);
-		overlayManager.add(defenceOverlay);
 		overlayManager.add(markedOverlay);
 		partyLink.registerMessage(PartybaseDpsUpdate.class);
 		partyLink.registerMessage(PartybaseDpsPartyMessage.class);
@@ -242,16 +215,12 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			refreshOverlay();
 			updatePanel();
 		});
-		npcStats = NpcStats.load();
-		defence = new DefenceDrains(npcStats, raidScaling);
-		partyUpdates = new PartyUpdates(client, partyLink, party, config, tracker, bosses, matcher, defence);
+		partyUpdates = new PartyUpdates(client, partyLink, party, config, tracker, bosses, matcher);
 		combat = new CombatEvents(client, partyLink, config, tracker, bosses, matcher, healing, barrows, party,
-			partyUpdates, defence, marked);
-		hitChance = new TargetHitChance(client, itemManager, slayer, npcStats, WeaponStyles.load(), defence,
-			raidScaling, combat, bosses);
+			partyUpdates, marked);
 		raids = new RaidFights(client, chat, tracker);
 		reports = new PartyReports(config, partyLink, party, chat, storage, killCounts, raidPoints);
-		views = new MeterViews(config, tracker, storage, new BossHealth(client), barrows, party, defence);
+		views = new MeterViews(config, tracker, storage, new BossHealth(client), barrows, party);
 	}
 
 	@Override
@@ -265,9 +234,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			tracker.clearHistory();
 			overlayCache = null;
 			bossCache = null;
-			hitChanceCache = null;
-			defence.clear();
-			defenceCache = Collections.emptyMap();
 			reports.clear();
 			healing.reset();
 			partyUpdates.clear();
@@ -276,7 +242,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		partyLink.unregisterMessage(PartybaseDpsUpdate.class);
 		partyLink.unregisterMessage(PartybaseDpsPartyMessage.class);
 		overlayManager.remove(overlay);
-		overlayManager.remove(defenceOverlay);
 		overlayManager.remove(markedOverlay);
 		panel = null;
 	}
@@ -320,12 +285,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	public void onHitsplatApplied(HitsplatApplied e)
 	{
 		combat.hitsplatApplied(e.getActor(), e.getHitsplat());
-	}
-
-	@Subscribe
-	public void onGraphicChanged(GraphicChanged e)
-	{
-		combat.graphicChanged(e.getActor());
 	}
 
 	@Subscribe
@@ -394,7 +353,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	{
 		NPC npc = e.getNpc();
 		String key = TargetMatcher.key(client.getWorld(), npc.getIndex());
-		defence.remove(key);
 		// an NPC also despawns when you walk out of its range; its mark stays so the outline comes back with it
 		MarkedTarget.Mark mark = npc.isDead() ? marked.remove(key) : null;
 		boolean wasMarked = mark != null;
@@ -433,7 +391,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			raids.gameMessage(now, e.getMessage());
 			barrows.gameMessage(now, e.getMessage(), tracker);
 			takeGameTime(now, e.getMessage());
-			combat.gameMessage(e.getMessage());
 		}
 	}
 
@@ -453,7 +410,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		long now = System.currentTimeMillis();
 		int tick = client.getTickCount();
 
-		updateRaidScaling();
 		combat.tick(tick);
 
 		List<HealthWatcher.Heal> heals = healing.endTick(tick);
@@ -509,7 +465,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			healing.reset();
 			combat.reset();
 			matcher.clear();
-			defence.clear();
 			raids.reset();
 			barrows.loggedOut(now);
 			partyUpdates.clear();
@@ -683,25 +638,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		Fight running = tracker.getCurrent();
 		overallPaused = running != null ? running.isPaused(now) : overallGoingOn;
 		bossCache = views.bossMeter(now);
-		hitChanceCache = config.showHitChance() ? hitChance.now() : null;
-		defenceCache = views.defenceLabels(config.showDefence(), hitChanceCache);
-	}
-
-	/**
-	 * What the raid scales its monsters by. The highest Hitpoints level in the party is not shown by the game,
-	 * so your own is used.
-	 */
-	private void updateRaidScaling()
-	{
-		raidScaling.update(tracker.getRaid(), client.getVarbitValue(VarbitID.RAIDS_CLIENT_PARTYSIZE),
-			client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) == 1, client.getRealSkillLevel(Skill.HITPOINTS),
-			client.getVarbitValue(VarbitID.TOA_CLIENT_RAID_LEVEL));
-	}
-
-	/** Target key to the lines above that NPC; read by the defence overlay. */
-	Map<String, String[]> defenceLabels()
-	{
-		return defenceCache;
 	}
 
 	/** Builds the panel data on the client thread and hands it to Swing. */
@@ -712,8 +648,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		{
 			return;
 		}
-		DpsPanel.Data data = views.panelData(p.getSelectedId(), localName(), System.currentTimeMillis(),
-			hitChanceCache);
+		DpsPanel.Data data = views.panelData(p.getSelectedId(), System.currentTimeMillis());
 		data.marks = marked.all();
 		data.canMark = party.canMark();
 		data.targetMeters = targetMeters(System.currentTimeMillis());
@@ -721,37 +656,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	}
 
 	// ---- actions from the overlay menu and the panel (Swing thread) ----
-
-	void joinParty(String name)
-	{
-		clientThread.invoke(() ->
-		{
-			party.join(name);
-			updatePanel();
-		});
-	}
-
-	void randomPartyName()
-	{
-		clientThread.invoke(() ->
-		{
-			String name = party.randomName();
-			DpsPanel p = panel;
-			if (name != null && p != null)
-			{
-				SwingUtilities.invokeLater(() -> p.setPartyName(name));
-			}
-		});
-	}
-
-	void rejoinParty()
-	{
-		clientThread.invoke(() ->
-		{
-			party.rejoin();
-			updatePanel();
-		});
-	}
 
 	/** Removes one mark, or all with null (DPS tab buttons, the Targets tab's x). Any thread. */
 	public void clearMark(String key)
@@ -910,19 +814,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		return out;
 	}
 
-	/** The NPC's stats from the bundled table, or null. */
-	public NpcStats.Npc npcStats(int npcId, String name)
-	{
-		return npcStats == null ? null : npcStats.get(npcId, name);
-	}
-
-	/** The NPC's defence now, after the specs that landed; -1 when nothing lowered it yet. */
-	public int loweredDefence(String key)
-	{
-		DefenceDrains.Target t = defence == null ? null : defence.get(key);
-		return t == null ? -1 : t.getCurrent();
-	}
-
 	/** The current marks; read by the marked target overlay. */
 	List<MarkedTarget.Mark> marks()
 	{
@@ -967,24 +858,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		clientThread.invoke(() ->
 		{
 			party.makeLeader(memberId);
-			updatePanel();
-		});
-	}
-
-	void leaveParty()
-	{
-		clientThread.invoke(() ->
-		{
-			party.leave();
-			updatePanel();
-		});
-	}
-
-	void kickFromParty(long memberId, String name)
-	{
-		clientThread.invoke(() ->
-		{
-			party.kick(memberId, name);
 			updatePanel();
 		});
 	}
