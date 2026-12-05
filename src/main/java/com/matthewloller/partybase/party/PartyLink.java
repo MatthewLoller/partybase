@@ -124,6 +124,8 @@ public class PartyLink
 	private final Map<Long, Long> lastHeard = new ConcurrentHashMap<>();
 	/** When we last sent a relay message (epoch ms). */
 	private volatile long lastSentMs;
+	/** When we last sent each message type, on either server (epoch ms). */
+	private final Map<Class<?>, Long> lastSentByType = new ConcurrentHashMap<>();
 
 	// ---- relay state; generation guards against callbacks from an old socket ----
 	private final Map<Long, RelayMember> relayMembers = new ConcurrentHashMap<>();
@@ -323,6 +325,7 @@ public class PartyLink
 		if (!isRelay())
 		{
 			partyService.send(message);
+			lastSentByType.put(message.getClass(), System.currentTimeMillis());
 			return;
 		}
 		WebSocket ws = socket;
@@ -344,6 +347,13 @@ public class PartyLink
 		}
 		ws.send(text);
 		lastSentMs = System.currentTimeMillis();
+		lastSentByType.put(message.getClass(), lastSentMs);
+	}
+
+	/** When we last sent a message of this type, on either server (epoch ms), or 0. */
+	public long lastSentMs(Class<? extends PartyMemberMessage> type)
+	{
+		return lastSentByType.getOrDefault(type, 0L);
 	}
 
 	/**

@@ -25,8 +25,12 @@
  */
 package com.matthewloller.partybase.metronome;
 
+import java.awt.Font;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import net.runelite.client.ui.FontManager;
 
 @RequiredArgsConstructor
 @Getter
@@ -46,5 +50,23 @@ public enum FontTypes
 	public String toString()
 	{
 		return name;
+	}
+
+	/** Fonts made so far, by type and size: overlays ask every frame, and making a font looks it up by name. */
+	private static final Map<String, Font> FONTS = new ConcurrentHashMap<>();
+
+	/** This font at a size, by family name (RS Regular: RuneLite's RuneScape font). */
+	public Font font(int size)
+	{
+		return FONTS.computeIfAbsent(name() + "/" + size, k -> new Font(
+			this == REGULAR ? FontManager.getRunescapeFont().getName() : name, Font.PLAIN, size));
+	}
+
+	/** Like {@link #font}, but RS Regular derived from RuneLite's font object. */
+	public Font derived(int size)
+	{
+		return this == REGULAR
+		? FONTS.computeIfAbsent("derived/" + size, k -> FontManager.getRunescapeFont().deriveFont(Font.PLAIN, (float) size))
+		: font(size);
 	}
 }

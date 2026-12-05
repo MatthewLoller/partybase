@@ -88,6 +88,8 @@ final class PartyGear
 				return DefencePlanner.Weapon.EMBERLIGHT;
 			case ACCURSED_SCEPTRE:
 				return DefencePlanner.Weapon.ACCURSED_SCEPTRE;
+			case TONALZTICS_OF_RALOS:
+				return DefencePlanner.Weapon.RALOS;
 			default:
 				return null;
 		}

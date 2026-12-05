@@ -29,14 +29,12 @@ import com.matthewloller.partybase.PartybaseConfig;
 import com.matthewloller.partybase.PartybasePlugin;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Perspective;
 import net.runelite.api.Point;
 import net.runelite.api.coords.LocalPoint;
-import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -70,14 +68,7 @@ public class MetronomeNumberOverlay extends Overlay
 	{
 		if (config.showPlayerTick())
 		{
-			if (config.fontType() == FontTypes.REGULAR)
-			{
-				graphics.setFont(new Font(FontManager.getRunescapeFont().getName(), Font.PLAIN, config.fontSize()));
-			}
-			else
-			{
-				graphics.setFont(new Font(config.fontType().toString(), Font.PLAIN, config.fontSize()));
-			}
+			graphics.setFont(config.fontType().font(config.fontSize()));
 
 			// Set which color to use
 			Color numberColor;

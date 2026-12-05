@@ -108,6 +108,8 @@ import net.runelite.client.util.Text;
 public class DpsModule implements PartybaseModule, FightTracker.Listener
 {
 	private static final int PANEL_EVERY_TICKS = 2;
+	/** With no fight or Barrows run live, nothing on the tab ticks: rebuild it this rarely (actions still update it). */
+	private static final int PANEL_IDLE_EVERY_TICKS = 10;
 	private static final String PANEL_TOGGLES_KEY = "panelToggles";
 
 	@Inject
@@ -173,6 +175,8 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	private Injector injector;
 
 	private DpsOverlay overlay;
+	/** The same meter as the DPS tab's, for the Overview tab. */
+	private SidebarMeter overviewMeter;
 	private MarkedTargetOverlay markedOverlay;
 	private DpsPanel panel;
 	private int ticks;
@@ -197,6 +201,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		partyLink.registerMessage(PartybaseDpsPartyMessage.class);
 
 		panel = new DpsPanel(this, overlay);
+		overviewMeter = new SidebarMeter(overlay);
 
 		clientThread.invoke(() ->
 		{
@@ -250,6 +255,22 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	public JComponent getPanel()
 	{
 		return panel;
+	}
+
+	/** The DPS meter for the Overview tab; null while stopped. Swing thread. */
+	public JComponent getOverviewMeter()
+	{
+		return overviewMeter;
+	}
+
+	/** The Overview tab came on or went off screen: its meter only redraws while shown. Swing thread. */
+	public void setOverviewVisible(boolean visible)
+	{
+		SidebarMeter m = overviewMeter;
+		if (m != null)
+		{
+			m.setRunning(visible);
+		}
 	}
 
 	/** Tells the DPS tab whether it is on screen, so it is only rebuilt while visible. Swing thread. */
@@ -354,7 +375,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		NPC npc = e.getNpc();
 		String key = TargetMatcher.key(client.getWorld(), npc.getIndex());
 		// an NPC also despawns when you walk out of its range; its mark stays so the outline comes back with it
-		MarkedTarget.Mark mark = npc.isDead() ? marked.remove(key) : null;
+		MarkedTarget.Mark mark = npc.isDead() ? marked.died(key, System.currentTimeMillis()) : null;
 		boolean wasMarked = mark != null;
 		if (wasMarked && npc.isDead())
 		{
@@ -425,8 +446,13 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		storage.tick(now);
 		raids.tick(now);
 		party.tick(now, raids.isInsideRaid());
+		if (marked.expire(now, config.markExpiryMinutes() * 60_000L))
+		{
+			updatePanel();
+		}
 		refreshOverlay();
-		if (++ticks % PANEL_EVERY_TICKS == 0)
+		boolean live = tracker.getCurrent() != null || barrows.liveTime() != null;
+		if (++ticks % (live ? PANEL_EVERY_TICKS : PANEL_IDLE_EVERY_TICKS) == 0)
 		{
 			updatePanel();
 		}

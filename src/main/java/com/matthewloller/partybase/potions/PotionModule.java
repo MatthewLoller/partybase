@@ -31,12 +31,16 @@ import com.matthewloller.partybase.PartybasePlugin;
 import com.matthewloller.partybase.party.PartyLink;
 import com.matthewloller.partybase.party.events.PartybasePartyChanged;
 import java.awt.Color;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
+import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
@@ -46,6 +50,7 @@ import net.runelite.api.events.ItemDespawned;
 import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.eventbus.Subscribe;
@@ -80,9 +85,17 @@ public class PotionModule implements PartybaseModule
 	@Inject
 	private ChatMessageManager chatMessageManager;
 
+	@Inject
+	private ClientThread clientThread;
+
 	private PotionPickups pickups;
 	private PotionOverlay overlay;
 	private volatile boolean inRaid;
+	/**
+	 * Raid potions on the ground now, and their tile; kept up to date from spawn and despawn events so the overlay
+	 * draws only these instead of looking at every tile each frame.
+	 */
+	private final Map<TileItem, Tile> groundPotions = new ConcurrentHashMap<>();
 
 	@Override
 	public void startUp(PartybasePlugin plugin)
@@ -92,6 +105,8 @@ public class PotionModule implements PartybaseModule
 		overlayManager.add(overlay);
 		party.registerMessage(PartybasePotionDrop.class);
 		party.registerMessage(PartybasePotionPickup.class);
+		// turned on with potions already on the ground: their spawn events are past
+		clientThread.invokeLater(this::scanScene);
 	}
 
 	@Override
@@ -101,6 +116,7 @@ public class PotionModule implements PartybaseModule
 		party.unregisterMessage(PartybasePotionDrop.class);
 		overlayManager.remove(overlay);
 		pickups.clear();
+		groundPotions.clear();
 		inRaid = false;
 	}
 
@@ -127,6 +143,8 @@ public class PotionModule implements PartybaseModule
 		if (e.getGameState() == GameState.LOADING)
 		{
 			pickups.clear();
+			// the new scene sends a spawn for every item in it
+			groundPotions.clear();
 		}
 	}
 
@@ -140,6 +158,10 @@ public class PotionModule implements PartybaseModule
 	public void onItemSpawned(ItemSpawned e)
 	{
 		TileItem item = e.getItem();
+		if (RaidPotions.isPotion(item.getId()))
+		{
+			groundPotions.put(item, e.getTile());
+		}
 		if (!inRaid || !RaidPotions.isPotion(item.getId()) || item.getOwnership() != TileItem.OWNERSHIP_SELF
 			|| client.getLocalPlayer() == null || e.getTile().getWorldLocation() == null)
 		{
@@ -157,6 +179,7 @@ public class PotionModule implements PartybaseModule
 	@Subscribe
 	public void onItemDespawned(ItemDespawned e)
 	{
+		groundPotions.remove(e.getItem());
 		if (inRaid)
 		{
 			pickups.despawned(e.getItem().getId(), e.getTile().getWorldLocation());
@@ -212,6 +235,41 @@ public class PotionModule implements PartybaseModule
 		return inRaid;
 	}
 
+	/** The raid potions on the ground now, with their tiles; read by the overlay. */
+	Map<TileItem, Tile> groundPotions()
+	{
+		return groundPotions;
+	}
+
+	private void scanScene()
+	{
+		WorldView wv = client.getTopLevelWorldView();
+		if (wv == null || wv.getScene() == null)
+		{
+			return;
+		}
+		for (Tile[][] plane : wv.getScene().getTiles())
+		{
+			for (Tile[] row : plane)
+			{
+				for (Tile tile : row)
+				{
+					if (tile == null || tile.getGroundItems() == null)
+					{
+						continue;
+					}
+					for (TileItem item : tile.getGroundItems())
+					{
+						if (RaidPotions.isPotion(item.getId()))
+						{
+							groundPotions.put(item, tile);
+						}
+					}
+				}
+			}
+		}
+	}
+
 	PotionPickups pickups()
 	{
 		return pickups;
@@ -224,7 +282,10 @@ public class PotionModule implements PartybaseModule
 		{
 			return Color.LIGHT_GRAY;
 		}
-		float hue = (name.toLowerCase().hashCode() & 0xffff) / 65536f;
-		return Color.getHSBColor(hue, 0.75f, 1f);
+		return COLORS.computeIfAbsent(name.toLowerCase(),
+			n -> Color.getHSBColor((n.hashCode() & 0xffff) / 65536f, 0.75f, 1f));
 	}
+
+	/** Colours by lower-case name; the overlay asks every frame. */
+	private static final Map<String, Color> COLORS = new ConcurrentHashMap<>();
 }

@@ -111,7 +111,7 @@ public class TargetsModuleTest
 				"Rex,,,0,0,0,0,0,0,0,1,0,Crush,0,255,255,255,150,0,0,4");
 		set("monsters", MonsterData.parse(rows));
 		when(defence.levelsOf(eq(1), anyInt(), anyString())).thenReturn(null);
-		when(defence.levelsOf(1, 2, "Nex")).thenReturn(new DefenceLevels(260, 182, 250, false, false, true));
+		when(defence.levelsOf(1, 2, "Nex")).thenReturn(new DefenceLevels(260, 182, 250, false, false, true, 230));
 		when(dps.fightTargets(anyInt())).thenReturn(Arrays.asList(ref("1:2", "Nex", 20), ref("1:3", "Rex", 10)));
 
 		List<TargetsModule.Card> cards = module.buildCards();

@@ -67,4 +67,29 @@ public class MarkedTargetTest
 		assertEquals(TargetIcon.STAR, TargetIcon.of("RAINBOW"));
 		assertEquals(TargetIcon.STAR, TargetIcon.of(null));
 	}
+
+	@Test
+	public void aDeadMarksMeterGoesAfterTheExpiryTime()
+	{
+		MarkedTarget m = new MarkedTarget();
+		m.set("1:5", 1, "Vorkath", TargetIcon.STAR);
+		m.died("1:5", 1_000);
+		assertFalse("the mark goes at once", m.is("1:5"));
+		assertEquals("its meter stays", 1, m.history().size());
+		assertFalse(m.expire(1_000 + 299_999, 300_000));
+		assertEquals(1, m.history().size());
+		assertTrue(m.expire(1_000 + 300_000, 300_000));
+		assertTrue(m.history().isEmpty());
+	}
+
+	@Test
+	public void markingAgainKeepsItFromExpiring()
+	{
+		MarkedTarget m = new MarkedTarget();
+		m.set("1:5", 1, "Vorkath", TargetIcon.STAR);
+		m.died("1:5", 0);
+		m.set("1:5", 1, "Vorkath", TargetIcon.STAR);
+		assertFalse(m.expire(10_000_000, 300_000));
+		assertEquals(1, m.history().size());
+	}
 }

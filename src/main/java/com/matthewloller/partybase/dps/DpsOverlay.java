@@ -41,6 +41,7 @@ import java.awt.RenderingHints;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import net.runelite.api.MenuAction;
@@ -117,14 +118,46 @@ class DpsOverlay extends Overlay
 	 * Draws the meters at 0,0; also used by the sidebar meter. Returns null when there is nothing to show and
 	 * hideWhenEmpty is set.
 	 */
+	/** Sorted rows of one report in one mode. */
+	private static final class Sorted
+	{
+		final FightReport report;
+		final MeterMode mode;
+		final List<FightReport.PlayerRow> rows;
+
+		Sorted(FightReport report, MeterMode mode)
+		{
+			this.report = report;
+			this.mode = mode;
+			this.rows = report.sorted(mode);
+		}
+	}
+
+	/**
+	 * The last sorted rows of the main (0) and boss (1) meters: reports are rebuilt once a tick, frames come 50 a
+	 * second. Immutable entries, since the sidebar meter draws from the Swing thread.
+	 */
+	private final AtomicReferenceArray<Sorted> sortedCache = new AtomicReferenceArray<>(2);
+
+	private List<FightReport.PlayerRow> sorted(FightReport report, MeterMode mode, int slot)
+	{
+		Sorted c = sortedCache.get(slot);
+		if (c == null || c.report != report || c.mode != mode)
+		{
+			c = new Sorted(report, mode);
+			sortedCache.set(slot, c);
+		}
+		return c.rows;
+	}
+
 	Dimension draw(Graphics2D g, int width, boolean compact, boolean hideWhenEmpty)
 	{
 		MeterMode mode = config.overlayMode();
 		FightReport report = plugin.overlayReport();
 		boolean overall = config.showOverallMeter();
-		List<FightReport.PlayerRow> rows = report == null || !overall ? Collections.emptyList() : report.sorted(mode);
+		List<FightReport.PlayerRow> rows = report == null || !overall ? Collections.emptyList() : sorted(report, mode, 0);
 		BossMeter boss = plugin.bossMeter();
-		List<FightReport.PlayerRow> bossRows = boss == null ? Collections.emptyList() : boss.report.sorted(MeterMode.DAMAGE);
+		List<FightReport.PlayerRow> bossRows = boss == null ? Collections.emptyList() : sorted(boss.report, MeterMode.DAMAGE, 1);
 		String barrows = plugin.barrowsRunTime();
 		if (rows.isEmpty() && bossRows.isEmpty() && barrows == null && hideWhenEmpty)
 		{

@@ -62,6 +62,9 @@ class MarkedTarget
 	/** Most marked NPCs kept for their meters. */
 	static final int MAX_HISTORY = 20;
 
+	/** When each dead marked NPC died (epoch ms), by key; its meter goes after the expiry time. */
+	private final Map<String, Long> diedMs = new java.util.concurrent.ConcurrentHashMap<>();
+
 	/** Copy on write, in marking order; replaced as a whole so readers need no lock. */
 	private volatile Map<String, Mark> marks = Collections.emptyMap();
 	/**
@@ -80,6 +83,7 @@ class MarkedTarget
 		Map<String, Mark> past = new LinkedHashMap<>(history);
 		past.remove(key);
 		past.put(key, mark);
+		diedMs.remove(key);
 		while (past.size() > MAX_HISTORY)
 		{
 			past.remove(past.keySet().iterator().next());
@@ -90,6 +94,7 @@ class MarkedTarget
 	/** Removes the mark and its meter (an unmark by hand, not a death). */
 	Mark unmark(String key)
 	{
+		diedMs.remove(key);
 		Map<String, Mark> past = new LinkedHashMap<>(history);
 		past.remove(key);
 		history = Collections.unmodifiableMap(past);
@@ -100,6 +105,37 @@ class MarkedTarget
 	List<Mark> history()
 	{
 		return new ArrayList<>(history.values());
+	}
+
+	/** The marked NPC died: its mark goes now, its meter after the expiry time. */
+	Mark died(String key, long now)
+	{
+		Mark m = remove(key);
+		if (m != null)
+		{
+			diedMs.put(key, now);
+		}
+		return m;
+	}
+
+	/**
+	 * Drops dead marks' meters from the history once they died more than {@code expiryMs} ago.
+	 * @return true when something was dropped
+	 */
+	boolean expire(long now, long expiryMs)
+	{
+		boolean dropped = false;
+		for (Map.Entry<String, Long> e : diedMs.entrySet())
+		{
+			if (now - e.getValue() >= expiryMs)
+			{
+				diedMs.remove(e.getKey());
+				Map<String, Mark> past = new LinkedHashMap<>(history);
+				dropped |= past.remove(e.getKey()) != null;
+				history = Collections.unmodifiableMap(past);
+			}
+		}
+		return dropped;
 	}
 
 	/** @return the removed mark, or null */
@@ -117,6 +153,7 @@ class MarkedTarget
 
 	void clear()
 	{
+		diedMs.clear();
 		marks = Collections.emptyMap();
 		history = Collections.emptyMap();
 	}

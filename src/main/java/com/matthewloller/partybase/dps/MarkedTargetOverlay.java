@@ -24,14 +24,13 @@
  */
 package com.matthewloller.partybase.dps;
 
-import com.matthewloller.partybase.dps.model.TargetMatcher;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.Shape;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
@@ -48,6 +47,8 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 class MarkedTargetOverlay extends Overlay
 {
 	private static final int ICON_SIZE = 18;
+	private static final BasicStroke STROKE = new BasicStroke(2);
+	private static final Map<TargetIcon, Color> FILLS = new EnumMap<>(TargetIcon.class);
 
 	private final Client client;
 	private final DpsModule dps;
@@ -70,12 +71,24 @@ class MarkedTargetOverlay extends Overlay
 		{
 			return null;
 		}
-		Map<String, MarkedTarget.Mark> byKey = new HashMap<>();
-		marks.forEach(m -> byKey.put(m.key, m));
-		for (NPC npc : wv.npcs())
+		// look each mark's NPC up by index, instead of building a key for every NPC in view
+		String prefix = client.getWorld() + ":";
+		for (MarkedTarget.Mark mark : marks)
 		{
-			MarkedTarget.Mark mark = npc == null ? null : byKey.get(TargetMatcher.key(client.getWorld(), npc.getIndex()));
-			if (mark != null)
+			if (!mark.key.startsWith(prefix))
+			{
+				continue;
+			}
+			NPC npc;
+			try
+			{
+				npc = wv.npcs().byIndex(Integer.parseInt(mark.key.substring(prefix.length())));
+			}
+			catch (NumberFormatException e)
+			{
+				continue;
+			}
+			if (npc != null)
 			{
 				draw(g, npc, mark.icon);
 			}
@@ -89,10 +102,10 @@ class MarkedTargetOverlay extends Overlay
 		Shape hull = npc.getConvexHull();
 		if (hull != null)
 		{
-			g.setStroke(new BasicStroke(2));
+			g.setStroke(STROKE);
 			g.setColor(color);
 			g.draw(hull);
-			g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 30));
+			g.setColor(FILLS.computeIfAbsent(icon, i -> new Color(color.getRed(), color.getGreen(), color.getBlue(), 30)));
 			g.fill(hull);
 		}
 		else

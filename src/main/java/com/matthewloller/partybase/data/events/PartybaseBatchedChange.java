@@ -109,7 +109,7 @@ public class PartybaseBatchedChange extends PartyMemberMessage
 	{
 		return m != null
 			&& m.stream()
-			.anyMatch(e -> e.t.equals(PartyMiscChange.PartyMisc.W));
+			.anyMatch(e -> e.t == PartyMiscChange.PartyMisc.W || e.t == PartyMiscChange.PartyMisc.SP);
 	}
 
 	public static <E extends Enum<E>> int pack(Collection<E> items)

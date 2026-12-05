@@ -34,6 +34,7 @@ import com.matthewloller.partybase.metronome.fullresizableoverlay.Cycle2Metronom
 import com.matthewloller.partybase.metronome.fullresizableoverlay.Cycle3MetronomeOverlay;
 import com.matthewloller.partybase.metronome.fullresizableoverlay.DefaultCycleMetronomeOverlay;
 import com.matthewloller.partybase.party.PartyLink;
+import com.matthewloller.partybase.party.events.PartybasePartyChanged;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.event.KeyEvent;
@@ -41,6 +42,7 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -48,6 +50,9 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.input.KeyListener;
 import net.runelite.client.input.KeyManager;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginInstantiationException;
+import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 
@@ -56,10 +61,37 @@ import net.runelite.client.ui.overlay.OverlayManager;
  * follow the party leader: the leader's client sends its metronome every tick (PartybaseMetronomeSync) while it
  * shows one, and followers with "Sync with party leader" copy it. Works on RuneLite's party and on a relay server.
  */
+@Slf4j
 @Singleton
 public class MetronomeModule implements PartybaseModule, KeyListener
 {
+	/** The standalone Visual Metronome plugin, which "Take over Visual Metronome" stops while you are in a party. */
+	public static final String VISUAL_METRONOME = "com.visualmetronome.VisualMetronomePlugin";
+	/** Visual Metronome's settings group. Its look and behaviour settings use the same key names as ours. */
+	static final String VISUAL_METRONOME_GROUP = "visualmetronome";
+	/** The settings copied from Visual Metronome: all of them but its own on/off and its name-based party sync. */
+	static final String[] COPIED_KEYS =
+	{
+		"boxWidth", "changeFillColor", "changeFillColorOpacity", "colorCycle", "countColor",
+		"currentTileBorderWidth", "currentTileCornersOnly", "currentTileFillColor", "cycle2Color", "cycle3Color",
+		"decreaseTickCountHotkey", "disableFontScaling", "fontSize", "fontType", "highlightCurrentTile",
+		"increaseTickCountHotkey", "mouseFollowingTick", "mouseOffsetX", "mouseOffsetY", "overheadCyclesGapDistance",
+		"overheadHeight", "overheadUseCurrentColor", "overheadXCenterOffset", "showCycle2Overhead",
+		"showCycle2Overlay", "showCycle3Overhead", "showCycle3Overlay", "showHideHotkey", "showPlayerTick",
+		"showSecondCycle", "showThirdCycle", "showTick", "tick10Color", "tick3Color", "tick4Color", "tick5Color",
+		"tick6Color", "tick7Color", "tick8Color", "tick9Color", "tickColor", "tickCount", "tickCount2", "tickCount3",
+		"tickResetHotkey", "tickResetStartTick", "tockColor", "trueTileFadeout", "trueTileFadeoutTime"
+	};
+
+	@Inject
+	private PluginManager pluginManager;
+
+	/** We stopped Visual Metronome and owe it a restart. Swing thread. */
+	private Plugin tookOver;
+
 	private static final String[] SYNCED_KEYS = {"tickCount", "tickCount2", "tickCount3", "colorCycle"};
+	/** Set by the leader while you follow them: not copied in a party, where the leader's counts win. */
+	private static final java.util.Set<String> LEADER_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(SYNCED_KEYS));
 
 	@Inject
 	private OverlayManager overlayManager;
@@ -146,6 +178,7 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 		};
 
 		updateOverlaysShown();
+		updateTakeOver();
 		keyManager.registerKeyListener(this);
 		partyLink.registerMessage(PartybaseMetronomeSync.class);
 		panel = new MetronomePanel(this);
@@ -155,6 +188,7 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 	public void shutDown()
 	{
 		setOverlaysShown(false);
+		SwingUtilities.invokeLater(this::giveBack);
 		overlays = new Overlay[0];
 
 		tickCounter = 0;
@@ -189,6 +223,33 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 		{
 			panel.setShown(visible);
 		}
+	}
+
+	/**
+	 * Copies Visual Metronome's settings into ours, so the party metronome looks and behaves like your own. Only
+	 * settings Visual Metronome has saved are copied (unchanged ones are at the same defaults anyway). While you follow
+	 * a party leader, tick counts and colour cycles are left alone: the leader's win.
+	 * @param onlyKey one key, or null for all
+	 * @return how many settings changed
+	 */
+	int copyFromVisualMetronome(String onlyKey)
+	{
+		boolean following = config.metronomeSyncLeader() && partyLink.isInParty() && !dps.youLead();
+		int changed = 0;
+		for (String key : COPIED_KEYS)
+		{
+			if ((onlyKey != null && !onlyKey.equals(key)) || (following && LEADER_KEYS.contains(key)))
+			{
+				continue;
+			}
+			String value = configManager.getConfiguration(VISUAL_METRONOME_GROUP, key);
+			if (value != null && !value.equals(configManager.getConfiguration(PartybaseConfig.GROUP, key)))
+			{
+				configManager.setConfiguration(PartybaseConfig.GROUP, key, value);
+				changed++;
+			}
+		}
+		return changed;
 	}
 
 	boolean isEnabled()
@@ -352,13 +413,27 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
+		if (VISUAL_METRONOME_GROUP.equals(event.getGroup()))
+		{
+			if (config.metronomeKeepInSync())
+			{
+				copyFromVisualMetronome(event.getKey());
+			}
+			return;
+		}
 		if (!PartybaseConfig.GROUP.equals(event.getGroup()))
 		{
 			return;
 		}
-		if ("metronomeEnabled".equals(event.getKey()) || "metronomeHidden".equals(event.getKey()))
+		if ("metronomeKeepInSync".equals(event.getKey()) && config.metronomeKeepInSync())
+		{
+			copyFromVisualMetronome(null);
+		}
+		if ("metronomeEnabled".equals(event.getKey()) || "metronomeHidden".equals(event.getKey())
+			|| "metronomePartyOnly".equals(event.getKey()) || "metronomeTakeOver".equals(event.getKey()))
 		{
 			updateOverlaysShown();
+			updateTakeOver();
 		}
 		MetronomePanel p = panel;
 		if (p != null)
@@ -446,10 +521,85 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 	{
 	}
 
+	@Subscribe
+	public void onPartybasePartyChanged(PartybasePartyChanged e)
+	{
+		updateOverlaysShown();
+		updateTakeOver();
+	}
+
+	/**
+	 * Shown: turned on (and with "Only in a party", in a party), or taking over from Visual Metronome in a party.
+	 */
 	private void updateOverlaysShown()
 	{
-		setOverlaysShown(config.metronomeEnabled() && !config.metronomeHidden());
+		boolean inParty = partyLink.isInParty();
+		boolean on = config.metronomeEnabled() && (!config.metronomePartyOnly() || inParty);
+		boolean takingOver = config.metronomeTakeOver() && inParty;
+		setOverlaysShown(!config.metronomeHidden() && (on || takingOver));
 	}
+
+	/** In a party with "Take over Visual Metronome": stop Visual Metronome; otherwise give it back. */
+	private void updateTakeOver()
+	{
+		boolean take = config.metronomeTakeOver() && partyLink.isInParty();
+		SwingUtilities.invokeLater(() ->
+		{
+			if (take)
+			{
+				takeOver();
+			}
+			else
+			{
+				giveBack();
+			}
+		});
+	}
+
+	/** Stops Visual Metronome for this session; its enabled setting stays, so a restart brings it back anyway. */
+	private void takeOver()
+	{
+		if (tookOver != null)
+		{
+			return;
+		}
+		for (Plugin p : pluginManager.getPlugins())
+		{
+			if (VISUAL_METRONOME.equals(p.getClass().getName()) && pluginManager.isPluginActive(p))
+			{
+				try
+				{
+					pluginManager.stopPlugin(p);
+					tookOver = p;
+				}
+				catch (PluginInstantiationException ex)
+				{
+					log.warn("Partybase: could not stop Visual Metronome", ex);
+				}
+				return;
+			}
+		}
+	}
+
+	/** Restarts Visual Metronome if we stopped it and it is still turned on in the plugin list. */
+	private void giveBack()
+	{
+		Plugin p = tookOver;
+		tookOver = null;
+		if (p == null || pluginManager.isPluginActive(p) || !pluginManager.isPluginEnabled(p))
+		{
+			return;
+		}
+		try
+		{
+			pluginManager.startPlugin(p);
+		}
+		catch (PluginInstantiationException ex)
+		{
+			log.warn("Partybase: could not restart Visual Metronome", ex);
+		}
+	}
+
 
 	private void setOverlaysShown(boolean show)
 	{

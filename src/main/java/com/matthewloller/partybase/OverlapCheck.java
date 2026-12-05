@@ -24,6 +24,7 @@
  */
 package com.matthewloller.partybase;
 
+import com.matthewloller.partybase.metronome.MetronomeModule;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -129,7 +130,11 @@ public class OverlapCheck implements PartybaseModule
 	private void check(Plugin p)
 	{
 		Known k = known(p.getClass().getName());
-		if (k == null || !config.warnOverlappingPlugins() || !pluginManager.isPluginActive(p) || !warned.add(k.className))
+		// with "Take over Visual Metronome" the two are meant to run side by side, one solo and one in a party
+		boolean takenOver = MetronomeModule.VISUAL_METRONOME.equals(k == null ? null : k.className)
+			&& config.metronomeTakeOver();
+		if (k == null || takenOver || !config.warnOverlappingPlugins() || !pluginManager.isPluginActive(p)
+			|| !warned.add(k.className))
 		{
 			return;
 		}

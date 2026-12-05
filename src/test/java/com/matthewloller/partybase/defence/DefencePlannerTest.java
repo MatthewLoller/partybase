@@ -29,6 +29,7 @@ import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.ARCLIGHT
 import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.BANDOS_GODSWORD;
 import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.DRAGON_WARHAMMER;
 import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.ELDER_MAUL;
+import static com.matthewloller.partybase.defence.DefencePlanner.Weapon.RALOS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -109,17 +110,32 @@ public class DefencePlannerTest
 		assertEquals("Condemn keeps 85%, then drains nothing more", 1, p.steps.size());
 		assertEquals(246 * 85 / 100, p.end);
 
-		DefencePlanner condemned = new DefencePlanner("Boss", 246, false, 0, true);
+		DefencePlanner condemned = new DefencePlanner("Boss", 246, false, 0, true, 0);
 		assertEquals(0, condemned.drain(ACCURSED_SCEPTRE, 200));
 	}
 
 	@Test
-	public void fewestPossibleIsMaulsThenABgs()
+	public void theRalosDrainsByTheMagicLevel()
 	{
-		DefencePlanner.Plan p = boss.fewestPossible(246);
-		assertTrue(p.steps.size() >= 2);
-		assertEquals(ELDER_MAUL, p.steps.get(0).weapon);
-		assertTrue(p.steps.get(p.steps.size() - 1).isFinisher());
+		// two glaives, each an eighth of the magic level: 2 * (200 / 8) = 50
+		DefencePlanner boss = new DefencePlanner("Boss", 246, false, 0, false, 200);
+		assertEquals(50, boss.drain(RALOS, 246));
+		DefencePlanner.Plan p = boss.best(246, Collections.singletonList(m("Alice", 100, RALOS)));
+		assertEquals("two specs in a full bar", 2, p.count);
+		assertEquals(246 - 100, p.end);
+	}
+
+	@Test
+	public void condemnLowersTheMagicTheRalosDrainsBy()
+	{
+		DefencePlanner boss = new DefencePlanner("Boss", 300, false, 0, false, 200);
+		// the best plan would pick the Ralos first (50 off); all at once, Alice's Condemn lands first
+		assertEquals(RALOS, boss.best(300, Arrays.asList(m("Alice", 50, ACCURSED_SCEPTRE), m("Bob", 50, RALOS)))
+			.steps.get(0).weapon);
+		DefencePlanner.Plan p = boss.allAtOnce(300, Arrays.asList(m("Alice", 50, ACCURSED_SCEPTRE), m("Bob", 50, RALOS)));
+		// Condemn (45 off 300), then the Ralos on magic 170: 2 * 21 = 42
+		assertEquals(ACCURSED_SCEPTRE, p.steps.get(0).weapon);
+		assertEquals(42, p.steps.get(1).drain);
 	}
 
 	@Test

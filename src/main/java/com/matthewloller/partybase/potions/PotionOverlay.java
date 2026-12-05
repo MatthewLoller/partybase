@@ -31,6 +31,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
+import java.util.Map;
 import net.runelite.api.Client;
 import net.runelite.api.Perspective;
 import net.runelite.api.Point;
@@ -38,7 +39,6 @@ import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
-import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -68,46 +68,22 @@ class PotionOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D g)
 	{
+		Map<TileItem, Tile> potions = module.groundPotions();
 		WorldView wv = client.getTopLevelWorldView();
-		if (!module.isInRaid() || client.getLocalPlayer() == null || wv == null || wv.getScene() == null)
+		if (potions.isEmpty() || !module.isInRaid() || client.getLocalPlayer() == null || wv == null)
 		{
 			return null;
 		}
-		Tile[][][] tiles = wv.getScene().getTiles();
-		Tile[][] plane = tiles == null || wv.getPlane() >= tiles.length ? null : tiles[wv.getPlane()];
-		if (plane == null)
-		{
-			return null;
-		}
-		for (Tile[] row : plane)
-		{
-			if (row == null)
-			{
-				continue;
-			}
-			for (Tile tile : row)
-			{
-				renderTile(g, tile);
-			}
-		}
-		return null;
-	}
-
-	private void renderTile(Graphics2D g, Tile tile)
-	{
-		if (tile == null || tile.getGroundItems() == null || tile.getLocalLocation() == null)
-		{
-			return;
-		}
-		WorldPoint point = tile.getWorldLocation();
 		String me = client.getLocalPlayer().getName();
-		for (TileItem item : tile.getGroundItems())
+		for (Map.Entry<TileItem, Tile> e : potions.entrySet())
 		{
-			if (!RaidPotions.isPotion(item.getId()))
+			Tile tile = e.getValue();
+			if (tile.getPlane() != wv.getPlane() || tile.getLocalLocation() == null)
 			{
 				continue;
 			}
-			PotionPickups.Drop drop = module.pickups().find(item.getId(), point);
+			TileItem item = e.getKey();
+			PotionPickups.Drop drop = module.pickups().find(item.getId(), tile.getWorldLocation());
 			boolean own = item.getOwnership() == TileItem.OWNERSHIP_SELF
 				|| (drop != null && PotionPickups.equalsIgnoreCase(drop.owner, me));
 			boolean shown = own ? config.potionsOwn() : drop != null ? config.potionsParty() : config.potionsUnknown();
@@ -117,6 +93,7 @@ class PotionOverlay extends Overlay
 				draw(g, tile, item, tile.getLocalLocation(), color);
 			}
 		}
+		return null;
 	}
 
 	private void draw(Graphics2D g, Tile tile, TileItem item, LocalPoint lp, Color color)

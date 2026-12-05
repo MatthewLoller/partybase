@@ -50,6 +50,7 @@ class MetronomePanel extends JPanel
 	private final JCheckBox show = new JCheckBox("Show metronome");
 	private final JCheckBox sync = new JCheckBox("Sync with party leader");
 	private final JLabel status = small("");
+	private final JLabel copied = small("");
 	private final JButton[] ticks = new JButton[MAX_TICKS];
 	private final Timer refresher = new Timer(1000, e -> refresh());
 	private boolean updating;
@@ -107,6 +108,20 @@ class MetronomePanel extends JPanel
 		add(grid);
 		add(Box.createVerticalStrut(6));
 		add(small("<html>More options (colours, overlays, hotkeys) are in the Metronome settings.</html>"));
+		add(Box.createVerticalStrut(10));
+		JButton copy = new JButton("Copy Visual Metronome settings");
+		copy.setFocusable(false);
+		copy.setToolTipText("Make this metronome look and behave like your Visual Metronome plugin");
+		copy.setAlignmentX(LEFT_ALIGNMENT);
+		copy.addActionListener(e ->
+		{
+			int n = metronome.copyFromVisualMetronome(null);
+			copied.setText(n == 0 ? "Already the same (or Visual Metronome was never set up)."
+				: "Copied " + n + (n == 1 ? " setting." : " settings."));
+		});
+		add(copy);
+		add(Box.createVerticalStrut(4));
+		add(copied);
 		for (Component c : getComponents())
 		{
 			((JComponent) c).setAlignmentX(LEFT_ALIGNMENT);

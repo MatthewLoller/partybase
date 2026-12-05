@@ -33,11 +33,12 @@ import net.runelite.client.plugins.specialcounter.SpecialWeapon;
 
 /**
  * Plans the special attacks that take a target's defence to its floor, with the party's own spec weapons and spec
- * energy. Uses the defence tracker's drain rules ({@link CombatStats}) and assumes every spec hits.
+ * energy: only weapons party members carry (inventory or worn) count. Uses the defence tracker's drain rules
+ * ({@link CombatStats}) and assumes every spec hits; the Tonalztics of Ralos drains by the monster's magic level, so
+ * the plan follows that too (Condemn lowers it).
  * <ul>
  * <li>Best plan: one spec at a time, always the biggest drain next, so it needs the fewest specs.</li>
  * <li>All at once: every member specs together each round; rounds until the floor.</li>
- * <li>Fewest possible: what ideal gear (Elder maul) would need, to compare.</li>
  * </ul>
  * The Bandos godsword drains by its damage, which can't be known ahead, so it is a finisher: the plan says how much
  * BGS damage is still needed.
@@ -53,6 +54,7 @@ public final class DefencePlanner
 		EMBERLIGHT("Emberlight", SpecialWeapon.EMBERLIGHT),
 		ARCLIGHT("Arclight", SpecialWeapon.ARCLIGHT),
 		DARKLIGHT("Darklight", SpecialWeapon.DARKLIGHT),
+		RALOS("Ralos", SpecialWeapon.TONALZTICS_OF_RALOS),
 		BANDOS_GODSWORD("BGS", SpecialWeapon.BANDOS_GODSWORD);
 
 		public final String label;
@@ -132,25 +134,30 @@ public final class DefencePlanner
 	private final int floor;
 	/** Condemn already landed: the Accursed sceptre drains no more. */
 	private final boolean accursedApplied;
+	/** The monster's magic level now: the Ralos drains an eighth of it per glaive. */
+	private final int magic;
+	/** Both Ralos glaives hit, like every other spec in a plan. */
+	static final int RALOS_GLAIVES = 2;
 
 	public DefencePlanner(String name, int base, boolean demon, int floor)
 	{
-		this(name, base, demon, floor, false);
+		this(name, base, demon, floor, false, 0);
 	}
 
-	public DefencePlanner(String name, int base, boolean demon, int floor, boolean accursedApplied)
+	public DefencePlanner(String name, int base, boolean demon, int floor, boolean accursedApplied, int magic)
 	{
 		this.name = name;
 		this.base = base;
 		this.demon = demon;
 		this.floor = Math.max(0, floor);
 		this.accursedApplied = accursedApplied;
+		this.magic = Math.max(0, magic);
 	}
 
 	/** Planned from the tracker's numbers for one target. */
 	public static DefencePlanner of(String name, DefenceLevels levels)
 	{
-		return new DefencePlanner(name, levels.base, levels.demon, levels.floor, levels.accursedApplied);
+		return new DefencePlanner(name, levels.base, levels.demon, levels.floor, levels.accursedApplied, levels.magic);
 	}
 
 	/** One spec at a time, biggest drain first, with the specs the party has energy for. */
@@ -161,6 +168,7 @@ public final class DefencePlanner
 		int def = current;
 		int n = 0;
 		boolean accursed = accursedApplied;
+		int mag = magic;
 		while (def > floor)
 		{
 			Member who = null;
@@ -174,7 +182,7 @@ public final class DefencePlanner
 				}
 				for (Weapon w : m.weapons)
 				{
-					int d = drain(w, def, accursed);
+					int d = drain(w, def, accursed, mag);
 					if (w != Weapon.BANDOS_GODSWORD && d > bestDrain)
 					{
 						bestDrain = d;
@@ -188,6 +196,7 @@ public final class DefencePlanner
 				break;
 			}
 			energy.put(who.name, energy.get(who.name) - Weapon.ENERGY);
+			mag = magicAfter(pick, mag, accursed);
 			accursed |= pick == Weapon.ACCURSED_SCEPTRE;
 			def = Math.max(floor, def - bestDrain);
 			steps.add(new Step(++n, who.name, pick, bestDrain, def));
@@ -204,6 +213,7 @@ public final class DefencePlanner
 		int def = current;
 		int round = 0;
 		boolean accursed = accursedApplied;
+		int mag = magic;
 		while (def > floor)
 		{
 			// each member's pick for this round, from the defence at the round's start
@@ -218,7 +228,7 @@ public final class DefencePlanner
 				int bestDrain = 0;
 				for (Weapon w : m.weapons)
 				{
-					int d = w == Weapon.BANDOS_GODSWORD ? 0 : drain(w, def, accursed);
+					int d = w == Weapon.BANDOS_GODSWORD ? 0 : drain(w, def, accursed, mag);
 					if (pick == null || d > bestDrain)
 					{
 						pick = w;
@@ -248,7 +258,8 @@ public final class DefencePlanner
 					progressed = true;
 					continue;
 				}
-				int d = Math.min(drain(p.weapon, def, accursed), def - floor);
+				int d = Math.min(drain(p.weapon, def, accursed, mag), def - floor);
+				mag = magicAfter(p.weapon, mag, accursed);
 				accursed |= p.weapon == Weapon.ACCURSED_SCEPTRE;
 				def -= d;
 				progressed |= d > 0;
@@ -262,41 +273,23 @@ public final class DefencePlanner
 		return new Plan(steps, def, def <= floor, round);
 	}
 
-	/** Ideal gear to compare with: Elder maul specs only, as many as it takes, then a BGS for the rest. */
-	public Plan fewestPossible(int current)
-	{
-		List<Step> steps = new ArrayList<>();
-		int def = current;
-		int n = 0;
-		while (def > floor && n < 50)
-		{
-			int d = drain(Weapon.ELDER_MAUL, def, accursedApplied);
-			// stop when another maul takes off less than a tenth of what is left: a BGS finishes it then
-			if (d <= 0 || d * 10 < def - floor)
-			{
-				break;
-			}
-			def = Math.max(floor, def - d);
-			steps.add(new Step(++n, "", Weapon.ELDER_MAUL, d, def));
-		}
-		if (def > floor)
-		{
-			steps.add(new Step(++n, "", Weapon.BANDOS_GODSWORD, 0, def - floor));
-		}
-		return new Plan(steps, floor, true, n);
-	}
-
 	/** What one spec takes off at this defence, by the tracker's rules. */
 	int drain(Weapon w, int current)
 	{
-		return drain(w, current, accursedApplied);
+		return drain(w, current, accursedApplied, magic);
+	}
+
+	/** The magic level after this spec lands: only the first Condemn lowers it, to 85%. */
+	int magicAfter(Weapon w, int mag, boolean accursed)
+	{
+		return w == Weapon.ACCURSED_SCEPTRE && !accursed ? mag * 85 / 100 : mag;
 	}
 
 	/**
 	 * What one landed spec takes off at this defence, by the tracker's rules ({@link CombatStats#applyWeapon}).
 	 * 0 for the BGS: it drains by its damage, which can't be known ahead.
 	 */
-	int drain(Weapon w, int current, boolean accursed)
+	int drain(Weapon w, int current, boolean accursed, int mag)
 	{
 		if (w == Weapon.BANDOS_GODSWORD)
 		{
@@ -308,8 +301,10 @@ public final class DefencePlanner
 		s.minDefence = Math.min(floor, current);
 		s.demon = demon;
 		s.accursedApplied = accursed;
-		// any hit above 0 lands the spec; these drains don't depend on the damage
-		s.applyWeapon(w.special, 1, null, name);
+		s.magicLevel = mag;
+		// any hit above 0 lands the spec, the other drains don't depend on the damage; for the Ralos the tracker
+		// counts the glaives that landed
+		s.applyWeapon(w.special, w == Weapon.RALOS ? RALOS_GLAIVES : 1, null, name);
 		return (int) Math.max(0, current - s.defence);
 	}
 

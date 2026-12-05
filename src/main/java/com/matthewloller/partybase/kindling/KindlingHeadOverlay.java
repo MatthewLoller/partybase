@@ -50,6 +50,7 @@ class KindlingHeadOverlay extends Overlay
 	private final Client client;
 	private final KindlingModule module;
 	private final PartybaseConfig config;
+	private Font font;
 
 	KindlingHeadOverlay(Client client, KindlingModule module, PartybaseConfig config)
 	{
@@ -69,7 +70,12 @@ class KindlingHeadOverlay extends Overlay
 			return null;
 		}
 		Map<String, Integer> byName = module.kindlingByName();
-		g.setFont(FontManager.getRunescapeBoldFont().deriveFont(Font.PLAIN, config.kindlingHeadFontSize()));
+		int size = config.kindlingHeadFontSize();
+		if (font == null || font.getSize() != size)
+		{
+			font = FontManager.getRunescapeBoldFont().deriveFont(Font.PLAIN, (float) size);
+		}
+		g.setFont(font);
 		FontMetrics metrics = g.getFontMetrics();
 		for (Player p : wv.players())
 		{

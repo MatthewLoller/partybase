@@ -28,6 +28,7 @@ package com.matthewloller.partybase.heartbeat;
 import com.matthewloller.partybase.PartybaseConfig;
 import com.matthewloller.partybase.PartybaseModule;
 import com.matthewloller.partybase.PartybasePlugin;
+import com.matthewloller.partybase.dps.PartybaseDpsUpdate;
 import com.matthewloller.partybase.party.PartyLink;
 import com.matthewloller.partybase.party.PartybaseMember;
 import com.matthewloller.partybase.party.events.PartybasePartyChanged;
@@ -70,8 +71,11 @@ import net.runelite.client.util.Text;
 public class HeartbeatModule implements PartybaseModule
 {
 	static final long TICK_MS = 600;
-	/** On a relay, a message sent this recently already showed we are connected. */
-	private static final long PIGGYBACK_MS = 2 * TICK_MS;
+	/**
+	 * A message sent this recently already showed we are connected (just over a tick, since modules handle the tick
+	 * in any order): on a relay any message, on RuneLite's party our DPS update, which goes out every tick in combat.
+	 */
+	private static final long PIGGYBACK_MS = TICK_MS + 100;
 	/** IRONMAN varbit values of hardcore ironman and hardcore group ironman. */
 	private static final int HARDCORE = 3;
 	private static final int HARDCORE_GROUP = 5;
@@ -139,6 +143,17 @@ public class HeartbeatModule implements PartybaseModule
 		}
 	}
 
+	/** A member's DPS update shows they are connected too; while fighting it replaces their heartbeat. */
+	@Subscribe
+	public void onPartybaseDpsUpdate(PartybaseDpsUpdate e)
+	{
+		PartybaseMember local = party.getLocalMember();
+		if ((local == null || e.getMemberId() != local.getMemberId()) && heard.containsKey(e.getMemberId()))
+		{
+			heard.put(e.getMemberId(), System.currentTimeMillis());
+		}
+	}
+
 	@Subscribe
 	public void onPartybaseUserPart(PartybaseUserPart e)
 	{
@@ -168,7 +183,8 @@ public class HeartbeatModule implements PartybaseModule
 			return;
 		}
 		long now = System.currentTimeMillis();
-		if (shouldSend() && !(party.isRelay() && now - party.lastSentMs() < PIGGYBACK_MS))
+		long lastSent = party.isRelay() ? party.lastSentMs() : party.lastSentMs(PartybaseDpsUpdate.class);
+		if (shouldSend() && now - lastSent >= PIGGYBACK_MS)
 		{
 			party.send(new PartybaseHeartbeat(false));
 		}

@@ -55,7 +55,11 @@ Keep these; Partybase works with them rather than replacing them:
 
 ## Sidebar
 
-The top of the sidebar shows **Party active 1:02:03** and the current leader. The timer counts from when the longest-standing current member joined the party. Below that are five tabs in three rows: Party info and DPS, Tiles and Metronome, then Targets across the full width.
+The top of the sidebar shows **Party active 1:02:03** and the current leader. The timer counts from when the longest-standing current member joined the party. Below that are six tabs in three rows: Overview and Party info, DPS and Targets, Tiles and Metronome. The sidebar opens on Overview.
+
+### Overview
+
+Only what matters mid-fight: the DPS meter (the same one as the overlay) and the defence of the boss the defence tracker follows now, with the lowest it can go and, when it is lowered, its magic level. The other tabs hold the details.
 
 ### Party info
 
@@ -107,14 +111,15 @@ The party's targets, each as a card, with the focused one's 3D model at the top.
 - **Which one is focused:** the tab opens on whichever is newer, the latest mark or the leader's current target, and moves when either changes. Click a card to focus it and open it; click the focused card to fold it.
 - **Removing a card:** **x** on a card takes it off the tab. If it is marked and you lead (or play solo), it is also unmarked for the party. A removed card comes back when the monster is marked or hit again, so a monster you are still attacking stays.
 - **3D model:** the focused monster, drawn in the sidebar with Model Popout's renderer. While it is on screen the model is live and animated; otherwise it is built still from the monster's game definition. Drag to turn it, scroll to zoom. It only draws while the tab is open, at up to 20 frames a second, and only when the pose has changed; a still model is drawn once.
+- **Folding sections:** click a section heading (DPS, Defence, Stats) to hide or show it on every card. Stats starts hidden.
 - **Each card shows:**
   - **DPS:** the monster's meters in the current (or last) fight, one per phase, with each player's damage, DPS and share.
-  - **Defence:** its defence now and at full, and the lowest it can go, from the defence tracker. For bosses the tracker follows, "now" counts the specs that landed; for other monsters it is their Defence level from the monster data, with no floor. Then three spec plans to take it to that floor: **Best plan** (one spec at a time, the biggest drain next, so the fewest specs, using the party's own spec weapons and spec energy), **Everyone specs at once** (every member specs together each round, with the number of rounds), and **Fewest possible** (Elder maul specs and a BGS, to compare with ideal gear). Plans assume every spec hits, and end with the BGS damage still needed. **Who has what** lists which members carry each spec weapon.
+  - **Defence:** its defence now and at full, and the lowest it can go, from the defence tracker. For bosses the tracker follows, "now" counts the specs that landed; for other monsters it is their Defence level from the monster data, with no floor. Then two spec plans to take it to that floor, using only the spec weapons party members carry and their spec energy: **Best plan** (one spec at a time, the biggest drain next, so the fewest specs) and **Everyone specs at once** (every member specs together each round, with the number of rounds). Plans assume every spec hits, and end with the BGS damage still needed. **Who has what** lists which members carry each spec weapon.
   - **Stats:** every stat in the monster data: hitpoints, levels, attack speed and styles, max hits, weakness and all defence bonuses.
 
 ## Defence plans
 
-- **Weapons counted:** Elder maul (35% of current defence), Dragon warhammer (30%), Accursed sceptre (down to 15% below base, once), Emberlight and Arclight/Darklight (5% of base, more on demons) and the Bandos godsword (its damage). They are the defence tracker's own drain rules. Every one costs half the spec bar.
+- **Weapons counted:** Elder maul (35% of current defence), Dragon warhammer (30%), Accursed sceptre (down to 15% below base, once, and the magic level too), Tonalztics of Ralos (an eighth of the magic level per glaive, both glaives landing), Emberlight and Arclight/Darklight (5% of base, more on demons) and the Bandos godsword (its damage). They are the defence tracker's own drain rules. Every one costs half the spec bar.
 - **Gear and energy:** read from the party's inventories, worn items and spec energy, the same data as Party info; solo, from your own.
 - **Floors:** bosses that can't be drained below a level (Nex 250, for example) stop there. Floors, demon bonuses and raid scaling come from the defence tracker, so they apply to the bosses it supports.
 
@@ -142,6 +147,9 @@ The leader can mark and label tiles for the whole party, like RuneLite's Ground 
 
 The Visual Metronome plugin is built in: a box, tile, number or mouse-following cue every game tick, with up to three cycles, colours and hotkeys. Turn it on in the Metronome tab or with **Metronome > Show metronome** in the settings, and pick the ticks per cycle in the tab. If you use it here, turn off the standalone Visual Metronome plugin.
 
+- **Only in a party:** shows the metronome only while you are in a party (setting: Only in a party).
+- **Taking over Visual Metronome:** keep the standalone Visual Metronome plugin for solo play and turn on **Take over Visual Metronome**. While you are in a party, Partybase stops Visual Metronome and shows its own metronome, synced to the leader. When you leave the party, Visual Metronome starts again. Its setting in the plugin list is never changed, so it also comes back if the client closes mid-party. Partybase doesn't warn about the two running together while this is on. Partybase's metronome has its own settings (look, colours, hotkeys), separate from Visual Metronome's.
+- **Same look as your Visual Metronome:** press **Copy Visual Metronome settings** in the Metronome tab to copy its look, colours, cycles and hotkeys into this metronome. With **Keep in sync with Visual Metronome** on, it copies them now and every time you change them in Visual Metronome, which can stay turned off. While you follow a leader, tick counts and colour cycles are not copied: the leader's win.
 - **Following the leader:** with **Sync with party leader** on (the default), your metronome follows the leader's tick position, tick counts and number of colours. This replaces Visual Metronome's typed-in sync target.
 - **The leader's side:** while the leader shows a metronome and the party has someone else in it, the leader's client sends its metronome when a cycle starts, when its settings change or it is reset, and at least every 10 ticks. Followers count the ticks in between themselves. The leader's own metronome is never changed.
 - **Servers:** sync goes through Partybase's party connection, so it works on RuneLite's party server and on a custom server.
@@ -200,7 +208,7 @@ From Who's Gonna Poop: whose turn it is to take Kephri's dung attack.
 - **What a mark does:** each marked monster gets an outline in its icon colour and the icon above its head. Every member's Partybase treats it as a boss, so the boss meter follows it. When all marked monsters are dead, the fight ends and the leader sends the boss report.
 - **Per-target meters:** every monster the party hits gets a meter in Target DPS, marked or not; marked ones show their icon there.
 - **Changing marks:** shift right-click a marked monster to change its icon or choose **Unmark target**. The DPS tab has a remove button per mark and a Clear all button, and the **x** on a Targets card unmarks it too.
-- **When marks go away:** a mark is removed when its monster dies, or when the leader removes it. Walking out of a monster's range keeps its mark: the outline and icon come back when it is in view again, and it can still be unmarked. If the game reuses that monster's slot for a different monster, the mark is dropped. All marks are cleared when you leave or switch parties. Members who join later receive the current marks from the leader.
+- **When marks go away:** a mark is removed when its monster dies. Its card and DPS meter stay for **Dead marks last** (DPS: party, 5 minutes by default, 0 to remove them at once), then go too. The leader can also remove a mark. Walking out of a monster's range keeps its mark: the outline and icon come back when it is in view again, and it can still be unmarked. If the game reuses that monster's slot for a different monster, the mark is dropped. All marks are cleared when you leave or switch parties. Members who join later receive the current marks from the leader.
 
 ## Defence tracker
 
@@ -237,9 +245,9 @@ All settings are in the Partybase config panel, in these sections:
 | --- | --- |
 | Party server | Server URL and key for a custom relay server; empty uses RuneLite's party server |
 | Party info | Sidebar icon, party controls, passphrase, expanding members, virtual levels, worlds, the not-in-a-party reminder |
-| DPS: party | Sharing, counting others, raid party and own party, auto boss report, leave on logout, chat colour |
+| DPS: party | Sharing, counting others, raid party and own party, auto boss report, how long dead marks last, leave on logout, chat colour |
 | DPS: overlay | Show overlay, compact mode, max bars, width, hide when empty, your bar colour, overall meter, boss meter, Max hit column |
-| Metronome, Metronome: ... | Show metronome, sync with party leader, and Visual Metronome's display, colour, cycle and hotkey settings |
+| Metronome, Metronome: ... | Show metronome, sync with party leader, only in a party, take over Visual Metronome, keep in sync with Visual Metronome, and Visual Metronome's display, colour, cycle and hotkey settings |
 | Pings, Pings: Alerts, Pings: Compatibility | Ping hotkey, hotkey-only wheel, quick ping, duration, sounds and volume, chat lines, minimap blips, alert cooldown, vanilla fallback |
 | Party heartbeat | Who sends a heartbeat, ticks before an alert and how long it shows, icon and size, notification, sound and volume |
 | Party potions | Highlight my, party and unknown potions, highlight style, outline width, pickup message |

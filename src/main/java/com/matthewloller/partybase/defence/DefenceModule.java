@@ -183,6 +183,12 @@ public class DefenceModule implements PartybaseModule
 		return boss == null ? null : DefenceLevels.of(defenceTracker.initialStats(boss.trackingType()), false);
 	}
 
+	/** The target the tracker follows now, or null; read by the Overview tab. Any thread, like the info boxes. */
+	public DefenceTracker.DefenceState currentState()
+	{
+		return defenceTracker.state();
+	}
+
 	@Override
 	public void startUp(PartybasePlugin plugin)
 	{

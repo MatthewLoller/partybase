@@ -79,7 +79,6 @@ public class TargetsModule implements PartybaseModule
 		int floor;
 		DefencePlanner.Plan best;
 		DefencePlanner.Plan allAtOnce;
-		DefencePlanner.Plan fewest;
 		Map<DefencePlanner.Weapon, List<String>> carriers = new LinkedHashMap<>();
 		List<TargetMeters.Meter> meters = new ArrayList<>();
 	}
@@ -353,7 +352,6 @@ public class TargetsModule implements PartybaseModule
 			DefencePlanner planner = DefencePlanner.of(c.name, levels);
 			c.best = planner.best(c.defenceNow, party);
 			c.allAtOnce = planner.allAtOnce(c.defenceNow, party);
-			c.fewest = planner.fewestPossible(c.defenceNow);
 			c.carriers = DefencePlanner.carriers(party);
 		}
 		c.meters = meters.getOrDefault(c.key, new ArrayList<>());
@@ -381,6 +379,7 @@ public class TargetsModule implements PartybaseModule
 			// not a world:npcIndex key: use the monster data
 		}
 		int level = c.stats == null ? -1 : MonsterData.level(c.stats.defence);
-		return level < 0 ? null : new DefenceLevels(level, level, 0, false, false, false);
+		int magic = c.stats == null ? 0 : Math.max(0, MonsterData.level(c.stats.magic));
+		return level < 0 ? null : new DefenceLevels(level, level, 0, false, false, false, magic);
 	}
 }

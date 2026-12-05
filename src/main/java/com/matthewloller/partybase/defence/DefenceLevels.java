@@ -39,9 +39,13 @@ public final class DefenceLevels
 	public final boolean accursedApplied;
 	/** The tracker follows this target, so specs that landed are counted. */
 	public final boolean live;
+	/** Magic level now; the Tonalztics of Ralos drains by it. 0 when unknown. */
+	public final int magic;
 
-	public DefenceLevels(int base, int current, int floor, boolean demon, boolean accursedApplied, boolean live)
+	public DefenceLevels(int base, int current, int floor, boolean demon, boolean accursedApplied, boolean live,
+		int magic)
 	{
+		this.magic = magic;
 		this.base = base;
 		this.current = current;
 		this.floor = floor;
@@ -53,6 +57,6 @@ public final class DefenceLevels
 	static DefenceLevels of(CombatStats s, boolean live)
 	{
 		return new DefenceLevels((int) s.startDefence, (int) s.defence, (int) s.minDefence, s.demon,
-			s.accursedApplied, live);
+			s.accursedApplied, live, (int) s.magicLevel);
 	}
 }

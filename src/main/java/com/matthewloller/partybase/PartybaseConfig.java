@@ -206,6 +206,20 @@ public interface PartybaseConfig extends Config
 		return true;
 	}
 
+	@Range(min = 0, max = 120)
+	@Units(Units.MINUTES)
+	@ConfigItem(
+		keyName = "markExpiryMinutes",
+		name = "Dead marks last",
+		description = "How long a marked monster's card and DPS meter stay after it dies. 0: gone straight away",
+		position = 50,
+		section = partySection
+	)
+	default int markExpiryMinutes()
+	{
+		return 5;
+	}
+
 	@ConfigItem(
 		keyName = "ownParty",
 		name = "Own party",
@@ -865,6 +879,44 @@ public interface PartybaseConfig extends Config
 	default boolean metronomeSyncLeader()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "metronomePartyOnly",
+		name = "Only in a party",
+		description = "Show the metronome only while you are in a party",
+		position = 2,
+		section = metronomeSection
+	)
+	default boolean metronomePartyOnly()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "metronomeTakeOver",
+		name = "Take over Visual Metronome",
+		description = "<html>While you are in a party, turn the Visual Metronome plugin off and show this metronome<br>"
+			+ "(synced to the leader) instead. Visual Metronome comes back when you leave the party.</html>",
+		position = 3,
+		section = metronomeSection
+	)
+	default boolean metronomeTakeOver()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "metronomeKeepInSync",
+		name = "Keep in sync with Visual Metronome",
+		description = "<html>Copy the Visual Metronome plugin's settings (look, colours, cycles, hotkeys) into this<br>"
+			+ "metronome now and whenever you change them there. Visual Metronome can stay off.</html>",
+		position = 4,
+		section = metronomeSection
+	)
+	default boolean metronomeKeepInSync()
+	{
+		return false;
 	}
 
 	@ConfigItem(

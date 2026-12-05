@@ -160,6 +160,7 @@ public class PartybasePlugin extends Plugin
 
 	/** The defence tracker (ported from Better Party Defence). */
 	@Inject
+	@Getter
 	private DefenceModule defence;
 
 	/** The tick metronome (ported from Visual Metronome), synced to the party leader. */

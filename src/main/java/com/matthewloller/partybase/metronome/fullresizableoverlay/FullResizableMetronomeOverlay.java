@@ -36,7 +36,6 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import net.runelite.api.Point;
-import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayUtil;
@@ -104,10 +103,7 @@ public abstract class FullResizableMetronomeOverlay extends Overlay
 				}
 				else
 				{
-					final Font baseFont = (config.fontType() == FontTypes.REGULAR)
-						? new Font(FontManager.getRunescapeFont().getName(), Font.PLAIN, 1)
-						: new Font(config.fontType().toString(), Font.PLAIN, 1);
-					graphics.setFont(getBestFitFont(graphics, baseFont, text, preferredSize.width, preferredSize.height));
+					graphics.setFont(fittedFont(graphics, text, preferredSize.width, preferredSize.height));
 					final Point center = getCenteredTextPoint(graphics, text, preferredSize.width, preferredSize.height);
 					OverlayUtil.renderTextLocation(graphics, center, text, getTextColor());
 				}
@@ -115,6 +111,21 @@ public abstract class FullResizableMetronomeOverlay extends Overlay
 		}
 
 		return preferredSize;
+	}
+
+	/** The best-fit font of the last frame: it only changes with the text, box size or font type. */
+	private String fitKey;
+	private Font fitFont;
+
+	private Font fittedFont(Graphics2D graphics, String text, int boxWidth, int boxHeight)
+	{
+		String key = config.fontType() + "/" + text + "/" + boxWidth + "x" + boxHeight;
+		if (!key.equals(fitKey))
+		{
+			fitFont = getBestFitFont(graphics, config.fontType().font(1), text, boxWidth, boxHeight);
+			fitKey = key;
+		}
+		return fitFont;
 	}
 
 	private Font getBestFitFont(Graphics2D graphics, Font baseFont, String text, int boxWidth, int boxHeight)

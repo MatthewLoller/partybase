@@ -32,7 +32,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.HashSet;
@@ -64,6 +63,8 @@ class TargetsPanel extends JPanel
 	/** The focused card was folded by a click (its model still shows). */
 	private final Set<String> folded = new HashSet<>();
 	private String lastShown = "";
+	/** Sections folded on every card ("DPS", "Defence", "Stats"); Stats starts folded. This session only. */
+	private final Set<String> foldedSections = new HashSet<>(java.util.Collections.singleton("Stats"));
 
 	TargetsPanel(TargetsModule module)
 	{
@@ -132,7 +133,7 @@ class TargetsPanel extends JPanel
 	/** Everything the cards show, as text: equal text means an equal screen. */
 	private String signature(List<TargetsModule.Card> next, String focus)
 	{
-		StringBuilder sb = new StringBuilder(focus == null ? "-" : focus).append(open).append(folded);
+		StringBuilder sb = new StringBuilder(focus == null ? "-" : focus).append(open).append(folded).append(foldedSections);
 		for (TargetsModule.Card c : next)
 		{
 			sb.append('|').append(c.key).append(c.name).append(c.marked).append(c.leaders).append(c.defenceNow)
@@ -227,7 +228,10 @@ class TargetsPanel extends JPanel
 
 	private void addMeters(JPanel card, TargetsModule.Card c)
 	{
-		card.add(left(heading("DPS")));
+		if (!section(card, "DPS"))
+		{
+			return;
+		}
 		if (c.meters.isEmpty())
 		{
 			card.add(left(note("No damage on it in this fight yet.")));
@@ -246,7 +250,10 @@ class TargetsPanel extends JPanel
 
 	private void addDefence(JPanel card, TargetsModule.Card c)
 	{
-		card.add(left(heading("Defence")));
+		if (!section(card, "Defence"))
+		{
+			return;
+		}
 		if (c.defenceBase < 0)
 		{
 			card.add(left(note("No defence data for this monster.")));
@@ -261,7 +268,6 @@ class TargetsPanel extends JPanel
 		}
 		addPlan(card, "Best plan (fewest specs)", c.best, false);
 		addPlan(card, "Everyone specs at once", c.allAtOnce, true);
-		addPlan(card, "Fewest possible (ideal gear)", c.fewest, false);
 		card.add(left(small("Who has what", GOLD)));
 		if (c.carriers.isEmpty())
 		{
@@ -295,7 +301,10 @@ class TargetsPanel extends JPanel
 
 	private void addStats(JPanel card, TargetsModule.Card c)
 	{
-		card.add(left(heading("Stats")));
+		if (!section(card, "Stats"))
+		{
+			return;
+		}
 		MonsterData.Monster m = c.stats;
 		if (m == null)
 		{
@@ -349,13 +358,34 @@ class TargetsPanel extends JPanel
 		return c;
 	}
 
-	private static JComponent heading(String text)
+	/**
+	 * Adds a section heading that folds the section on every card when clicked.
+	 * @return true when the section is open and its lines should follow
+	 */
+	private boolean section(JPanel card, String name)
 	{
-		JPanel p = new JPanel(new GridLayout(1, 1));
+		boolean shown = !foldedSections.contains(name);
+		JPanel p = new JPanel(new BorderLayout());
 		p.setOpaque(false);
 		p.setBorder(new EmptyBorder(6, 0, 2, 0));
-		p.add(bold(text, GOLD));
-		return p;
+		p.add(bold((shown ? "- " : "+ ") + name, GOLD), BorderLayout.CENTER);
+		p.add(small(shown ? "hide" : "show", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.EAST);
+		p.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		p.setToolTipText((shown ? "Hide " : "Show ") + name + " on every card");
+		p.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mousePressed(MouseEvent e)
+			{
+				if (!foldedSections.remove(name))
+				{
+					foldedSections.add(name);
+				}
+				module.refreshSoon();
+			}
+		});
+		card.add(left(p));
+		return shown;
 	}
 
 	private static JLabel bold(String text, Color color)

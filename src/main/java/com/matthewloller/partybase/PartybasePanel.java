@@ -65,6 +65,7 @@ import net.runelite.client.ui.PluginPanel;
 
 class PartybasePanel extends PluginPanel
 {
+	private static final String TAB_OVERVIEW = "Overview";
 	private static final String TAB_PARTY = "Party info";
 	private static final String TAB_DPS = "DPS";
 	private static final String TAB_TILES = "Tiles";
@@ -75,6 +76,7 @@ class PartybasePanel extends PluginPanel
 	private final PartybasePlugin plugin;
 	private final CardLayout cardLayout = new CardLayout();
 	private final JPanel cards = new JPanel(cardLayout);
+	private final JButton overviewTab = tabButton(TAB_OVERVIEW);
 	private final JButton partyTab = tabButton(TAB_PARTY);
 	private final JButton dpsTab = tabButton(TAB_DPS);
 	private final JButton tilesTab = tabButton(TAB_TILES);
@@ -83,7 +85,8 @@ class PartybasePanel extends PluginPanel
 	private final JLabel partyTimer = new JLabel();
 	private final JLabel leaderLabel = new JLabel();
 	private final Timer clock = new Timer(1000, e -> updateHeader());
-	private String shownTab = TAB_PARTY;
+	private String shownTab = TAB_OVERVIEW;
+	private OverviewPanel overview;
 	private boolean active;
 	@Getter
 	private final HashMap<Long, PlayerPanel> playerPanelMap = new HashMap<>();
@@ -143,18 +146,25 @@ class PartybasePanel extends PluginPanel
 		partyCard.add(topPanel, BorderLayout.NORTH);
 
 		// Wrap content to anchor to top and prevent expansion
-		final JPanel northPanel = new JPanel(new BorderLayout());
+		final JPanel northPanel = new ViewportWidthPanel();
 		northPanel.add(basePanel, BorderLayout.NORTH);
 		final JScrollPane scrollPane = new JScrollPane(northPanel);
 		scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 		partyCard.add(scrollPane, BorderLayout.CENTER);
 
-		final JPanel dpsWrap = new JPanel(new BorderLayout());
+		// as wide as the sidebar, never wider: long rows shrink and end in "..." instead of being cut off
+		final JPanel dpsWrap = new ViewportWidthPanel();
 		dpsWrap.add(plugin.getDps().getPanel(), BorderLayout.NORTH);
 		final JScrollPane dpsScroll = new JScrollPane(dpsWrap);
 		dpsScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 		dpsScroll.getVerticalScrollBar().setUnitIncrement(16);
 
+		overview = new OverviewPanel(plugin.getDps(), plugin.getDefence());
+		final JPanel overviewWrap = new ViewportWidthPanel();
+		overviewWrap.add(overview, BorderLayout.NORTH);
+		final JScrollPane overviewScroll = new JScrollPane(overviewWrap);
+		overviewScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		cards.add(overviewScroll, TAB_OVERVIEW);
 		cards.add(partyCard, TAB_PARTY);
 		cards.add(dpsScroll, TAB_DPS);
 
@@ -169,7 +179,7 @@ class PartybasePanel extends PluginPanel
 		metronomeWrap.add(plugin.getMetronome().getPanel(), BorderLayout.NORTH);
 		cards.add(metronomeWrap, TAB_METRONOME);
 
-		final JPanel targetsWrap = new JPanel(new BorderLayout());
+		final JPanel targetsWrap = new ViewportWidthPanel();
 		targetsWrap.add(plugin.getTargets().getPanel(), BorderLayout.NORTH);
 		final JScrollPane targetsScroll = new JScrollPane(targetsWrap);
 		targetsScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -178,7 +188,7 @@ class PartybasePanel extends PluginPanel
 
 		this.add(header(), BorderLayout.NORTH);
 		this.add(cards, BorderLayout.CENTER);
-		showTab(TAB_PARTY);
+		showTab(TAB_OVERVIEW);
 		updateHeader();
 	}
 
@@ -200,25 +210,21 @@ class PartybasePanel extends PluginPanel
 		status.add(partyTimer);
 		status.add(leaderLabel);
 
+		overviewTab.addActionListener(e -> showTab(TAB_OVERVIEW));
 		partyTab.addActionListener(e -> showTab(TAB_PARTY));
 		dpsTab.addActionListener(e -> showTab(TAB_DPS));
 		tilesTab.addActionListener(e -> showTab(TAB_TILES));
 		metronomeTab.addActionListener(e -> showTab(TAB_METRONOME));
 		targetsTab.addActionListener(e -> showTab(TAB_TARGETS));
-		// three rows: two, two, then Targets across the whole width
-		final JPanel tabs = new JPanel(new GridLayout(0, 1, 0, 0));
-		final JPanel row1 = new JPanel(new GridLayout(1, 2, 0, 0));
-		final JPanel row2 = new JPanel(new GridLayout(1, 2, 0, 0));
-		row1.setOpaque(false);
-		row2.setOpaque(false);
+		// three rows of two, Overview first
+		final JPanel tabs = new JPanel(new GridLayout(0, 2, 0, 0));
 		tabs.setOpaque(false);
-		row1.add(partyTab);
-		row1.add(dpsTab);
-		row2.add(tilesTab);
-		row2.add(metronomeTab);
-		tabs.add(row1);
-		tabs.add(row2);
+		tabs.add(overviewTab);
+		tabs.add(partyTab);
+		tabs.add(dpsTab);
 		tabs.add(targetsTab);
+		tabs.add(tilesTab);
+		tabs.add(metronomeTab);
 
 		final JPanel header = new JPanel(new BorderLayout(0, 6));
 		header.setBorder(new EmptyBorder(BORDER_OFFSET, BORDER_OFFSET, 0, BORDER_OFFSET));
@@ -240,6 +246,7 @@ class PartybasePanel extends PluginPanel
 	{
 		shownTab = tab;
 		cardLayout.show(cards, tab);
+		styleTab(overviewTab, TAB_OVERVIEW.equals(tab));
 		styleTab(partyTab, TAB_PARTY.equals(tab));
 		styleTab(dpsTab, TAB_DPS.equals(tab));
 		styleTab(tilesTab, TAB_TILES.equals(tab));
@@ -250,6 +257,7 @@ class PartybasePanel extends PluginPanel
 			plugin.getTiles().onTabShown();
 		}
 		plugin.getDps().setPanelVisible(active && TAB_DPS.equals(tab));
+		overview.setShown(active && TAB_OVERVIEW.equals(tab));
 		plugin.getMetronome().setPanelVisible(active && TAB_METRONOME.equals(tab));
 		plugin.getTargets().setPanelVisible(active && TAB_TARGETS.equals(tab));
 	}
@@ -269,6 +277,7 @@ class PartybasePanel extends PluginPanel
 		clock.start();
 		updateHeader();
 		plugin.getDps().setPanelVisible(TAB_DPS.equals(shownTab));
+		overview.setShown(TAB_OVERVIEW.equals(shownTab));
 		plugin.getMetronome().setPanelVisible(TAB_METRONOME.equals(shownTab));
 		plugin.getTargets().setPanelVisible(TAB_TARGETS.equals(shownTab));
 	}
@@ -278,6 +287,7 @@ class PartybasePanel extends PluginPanel
 	{
 		active = false;
 		clock.stop();
+		overview.setShown(false);
 		plugin.getDps().setPanelVisible(false);
 		plugin.getMetronome().setPanelVisible(false);
 		plugin.getTargets().setPanelVisible(false);
@@ -332,7 +342,8 @@ class PartybasePanel extends PluginPanel
 
 		for (final PartyPlayer player : players)
 		{
-			drawPlayerPanel(player);
+			// a full refresh (party or settings changed): rebuild every banner
+			drawPlayerPanel(player, true);
 		}
 
 		if (getComponentCount() == 0)
@@ -344,17 +355,14 @@ class PartybasePanel extends PluginPanel
 		basePanel.repaint();
 	}
 
-	void drawPlayerPanel(PartyPlayer player)
-	{
-		drawPlayerPanel(player, false);
-	}
-
 	void drawPlayerPanel(PartyPlayer player, boolean hasBreakingBannerChange)
 	{
 		PlayerPanel panel = playerPanelMap.get(player.getMember().getMemberId());
 		if (panel != null)
 		{
-			panel.updatePlayerData(player, true);
+			// rebuild the banner only when what it shows changed (name, combat level, world, spellbook); HP, prayer,
+			// spec and run update in place, which matters with a full party sending changes every tick
+			panel.updatePlayerData(player, hasBreakingBannerChange);
 			return;
 		}
 
