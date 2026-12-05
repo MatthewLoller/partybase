@@ -99,6 +99,9 @@ public class PartyLink
 	private static final int MAX_CHAT_LENGTH = 150;
 	private static final String SYNC_TYPE = "UserSync";
 	private static final String DATA_TYPE = "PartyData";
+	/** The relay's answer to a message from a connection that is in no party. */
+	private static final String NOT_JOINED = "join a party first";
+	private static final long REJOIN_MS = 10_000;
 	private static final String CHAT_TYPE = "PartyChatMessage";
 	private static final String SPEC_TYPE = "SpecialCounterUpdate";
 
@@ -130,6 +133,8 @@ public class PartyLink
 	private volatile boolean joined;
 	private volatile WebSocket socket;
 	private volatile int generation;
+	/** When we last reconnected because the server said we weren't in the party. */
+	private long lastRejoinMs;
 	private volatile int retrySeconds = 2;
 	private volatile String localName = "";
 	private ScheduledFuture<?> keepalive;
@@ -555,6 +560,27 @@ public class PartyLink
 		}, wait, TimeUnit.SECONDS);
 	}
 
+	/**
+	 * The server lost our place in the party while the socket stayed open (we kept sending and every message was
+	 * refused). Close it, so the usual retry opens a new connection and joins again, at most once per
+	 * {@link #REJOIN_MS}.
+	 */
+	private void rejoin(WebSocket ws)
+	{
+		long now = System.currentTimeMillis();
+		synchronized (this)
+		{
+			if (ws != socket || !joined || now - lastRejoinMs < REJOIN_MS)
+			{
+				return;
+			}
+			lastRejoinMs = now;
+			joined = false;
+		}
+		log.debug("Partybase relay: the server says we are not in the party; reconnecting");
+		ws.close(1000, "rejoin");
+	}
+
 	private static void cancel(ScheduledFuture<?> f)
 	{
 		if (f != null)
@@ -603,11 +629,13 @@ public class PartyLink
 			}
 			try
 			{
-				handle(new JsonParser().parse(text).getAsJsonObject());
+				handle(ws, new JsonParser().parse(text).getAsJsonObject());
 			}
-			catch (RuntimeException ex)
+			catch (RuntimeException | AssertionError | LinkageError ex)
 			{
-				log.debug("Partybase relay: bad frame {}", text, ex);
+				// an Error escaping here would make OkHttp drop the socket, and the party with it (an assertion
+				// in a message handler did exactly that); log it and keep the connection
+				log.warn("Partybase relay: could not handle a frame", ex);
 			}
 		}
 
@@ -647,7 +675,7 @@ public class PartyLink
 		}
 	}
 
-	private void handle(JsonObject frame)
+	private void handle(WebSocket ws, JsonObject frame)
 	{
 		String type = string(frame, "type");
 		if (type == null)
@@ -679,8 +707,15 @@ public class PartyLink
 				onRelayMessage(Long.parseLong(string(frame, "from")), frame.getAsJsonObject("data"));
 				break;
 			case "error":
-				log.debug("Partybase relay error: {}", string(frame, "error"));
+			{
+				String error = string(frame, "error");
+				log.debug("Partybase relay error: {}", error);
+				if (NOT_JOINED.equals(error))
+				{
+					rejoin(ws);
+				}
 				break;
+			}
 			default:
 				break;
 		}
