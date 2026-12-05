@@ -107,7 +107,7 @@ class PingWheelOverlay extends Overlay
 		double inner = PingModule.WHEEL_DEAD_ZONE + 4;
 		Area innerCut = new Area(new Ellipse2D.Double(cx - inner, cy - inner, inner * 2, inner * 2));
 
-		PingType[] types = PingType.values();
+		PingType[] types = PingType.WHEEL;
 		double segmentDeg = 360.0 / types.length;
 		for (int i = 0; i < types.length; i++)
 		{

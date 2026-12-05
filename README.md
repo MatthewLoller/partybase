@@ -8,7 +8,6 @@ An all-in-one RuneLite party plugin. It combines these Plugin Hub plugins into o
 - [Visual Metronome](https://github.com/vincent0955/Visual-metronome) by vincent0955: a tick metronome, here synced to the party leader.
 - [Better Pings](https://github.com/oshaunbeck/better-pings-extension) by ocean: League of Legends style ping wheel.
 - [Instance Party Pings](https://github.com/willzero123/instance-party-pings) by willzero123: pings that line up across separate copies of an instance.
-- [Party Heartbeat](https://github.com/elkcarc/party-heartbeat) by elkcarc and Scowled: shows when a party member disconnects.
 - [Party Potion Tracker](https://github.com/DTKBRS/PartyPotionTracker) by DTKBRS: raid potions on the ground, coloured by who dropped them.
 - [VengeGuard](https://github.com/SirTowliee/VengeGuard) by SirTowliee: hides Cast Vengeance Other where it would be wasted.
 - [Team Kindling Tracker](https://github.com/brodloy/team-kindling-tracker) by Zootum: Chambers of Xeric Ice Demon kindling counts.
@@ -32,7 +31,6 @@ Turn these off when you run Partybase. Partybase has their features built in, so
 | Visual Metronome (Plugin Hub) | Metronome tab |
 | Better Pings (Plugin Hub) | Pings |
 | Instance Party Pings (Plugin Hub) | Pings: Ping across instances |
-| Party Heartbeat (Plugin Hub) | Party heartbeat |
 | Party Potion Tracker (Plugin Hub) | Party potions |
 | VengeGuard (Plugin Hub) | Vengeance |
 | Team Kindling Tracker (Plugin Hub) | CoX: Ice Demon kindling |
@@ -72,19 +70,19 @@ The party controls are at the top of this tab: start or leave a party, join one 
 - **Meter:** the same bar meter as the game-screen overlay, at sidebar width. It shows the overall meter and the boss meter.
 - **Marked targets:** the list of marked monsters with their icons (see below).
 - **Target DPS:** the last 20 damage meters, one per monster the party hit, split by phase. A monster that changes form gets a meter per form, numbered in the order you fought them: "Verzik Vitur P1", "P2", "P3". Each line shows the phase's time (or "dead") and the party's DPS on it; click it to open each player's damage, DPS and share. Meters of the running fight start open. Marked monsters show their icon. The list carries on across fights, newest first, and is kept with the saved fights, so it survives a restart.
-- **Fight controls:** a fight picker (live fight, session total or a saved fight), Boss only, End fight, New session, Clear, and Report buttons.
+- **Fight controls:** a fight picker (live fight, session total or a saved fight), Boss only, End fight, New session and Clear.
 - **Fight details:** kills per hour, boss times in raids, per-player details (accuracy, biggest hit, healing by source, overhealing, damage taken, breakdown per weapon, spec and spell) and damage per target.
 - **Monster stats:** every monster, raid and Barrows run you killed, with personal bests and stats over all kills.
 
 ## DPS meter
 
 - **Each client counts its own hits.** The game only marks your own hitsplats. Each client counts its own damage and healing and sends them to the party once per game tick. Players without Partybase are estimated from their attack animations and marked with `~`.
-- **Overlay:** on the game screen, right-click the meter to switch between damage, DPS, healing and damage taken. The same menu toggles boss only, switches between fight and session, reports to party chat, and resets the session.
+- **Overlay:** on the game screen, right-click the meter to switch between damage, DPS, healing and damage taken. The same menu toggles boss only, switches between fight and session, and resets the session.
 - **Overall meter and boss meter:** the boss meter shows only damage on the boss, over the boss time. While the boss lives it shows your personal best pace. Turn off **Overall meter** to show only the boss meter, on screen and in the sidebar.
 - **Phases:** a phase is one NPC id. Bosses that change form keep their NPC but get a new id per phase (Verzik, Alchemical Hydra, The Nightmare), so each gets its own meter. Bosses that switch style by id (Nylocas Vasilias, Zulrah) get a meter per style instead, with repeat visits added together. Phase DPS runs from its first hit to its death, or to its last hit when it changed form.
 - **Fight timing:** fights use active time, so the clock pauses after 10 seconds without hits. A fight ends when the boss dies or after 5 minutes without hits. Raids and Barrows runs are timed as a whole, and every boss inside them also gets its own fight.
 - **Personal bests:** fastest time and best DPS per boss, raid and Barrows run, kept separately for solo and party kills.
-- **Reports:** Report buttons send the top five to party chat. After a boss kill, the leader sends the boss report automatically (setting: Auto boss report).
+- **No chat reports:** Partybase never writes DPS results to party chat; everyone already sees the meter.
 - **Party sync:** members only count while you are in the same instance or fighting the same boss (setting: Others only when together).
 
 ### Tiles
@@ -150,27 +148,22 @@ The Visual Metronome plugin is built in: a box, tile, number or mouse-following 
 - **Only in a party:** shows the metronome only while you are in a party (setting: Only in a party).
 - **Taking over Visual Metronome:** keep the standalone Visual Metronome plugin for solo play and turn on **Take over Visual Metronome**. While you are in a party, Partybase stops Visual Metronome and shows its own metronome, synced to the leader. When you leave the party, Visual Metronome starts again. Its setting in the plugin list is never changed, so it also comes back if the client closes mid-party. Partybase doesn't warn about the two running together while this is on. Partybase's metronome has its own settings (look, colours, hotkeys), separate from Visual Metronome's.
 - **Same look as your Visual Metronome:** press **Copy Visual Metronome settings** in the Metronome tab to copy its look, colours, cycles and hotkeys into this metronome. With **Keep in sync with Visual Metronome** on, it copies them now and every time you change them in Visual Metronome, which can stay turned off. While you follow a leader, tick counts and colour cycles are not copied: the leader's win.
+- **Resetting:** the leader resets with Partybase's **Tick Cycle Reset Hotkey**, and followers jump to it at once. A reset done in the standalone Visual Metronome plugin can't be seen, so with Take over off, use Partybase's metronome to lead.
 - **Following the leader:** with **Sync with party leader** on (the default), your metronome follows the leader's tick position, tick counts and number of colours. This replaces Visual Metronome's typed-in sync target.
-- **The leader's side:** while the leader shows a metronome and the party has someone else in it, the leader's client sends its metronome when a cycle starts, when its settings change or it is reset, and at least every 10 ticks. Followers count the ticks in between themselves. The leader's own metronome is never changed.
+- **The leader's side:** while the leader's metronome runs (turned on, or taking over Visual Metronome in a party; hidden with the show/hide hotkey still counts) and the party has someone else in it, the leader's client sends its metronome when a cycle starts, when its settings change or it is reset, and at least every 10 ticks. Followers count the ticks in between themselves. The leader's own metronome is never changed.
 - **Servers:** sync goes through Partybase's party connection, so it works on RuneLite's party server and on a custom server.
 
 ## Pings
 
 League of Legends style pings for the party (from Better Pings).
 
-- **Pinging:** hold **Alt** (setting: Ping hotkey) and click a tile to open the ping wheel. The wheel has five slices, clockwise from the top: **Danger** (yellow), **Pray melee** (red), **Pray magic** (blue), **Pray ranged** (green) and **Question** ("?", grey). Drag onto one and let go. A quick Alt+click without dragging sends the Quick ping (Danger by default). With **Hotkey-only wheel** on, holding Alt alone opens the wheel under the mouse.
-- **What everyone sees:** an icon on the tile, a minimap blip, a chat line and a sound. Each can be turned off under Pings: Alerts.
+- **Pinging:** hold **Alt** (setting: Ping hotkey) and click a tile to open the ping wheel. The wheel has five slices, clockwise from the top: **Danger** (red warning triangle), **Pray melee** (red), **Pray magic** (blue), **Pray ranged** (green) and **Question** (yellow "?"). Drag onto one and let go. A quick Alt+click without dragging sends the Quick ping: by default the plain **Ping**, League's blue "!", which is not on the wheel. With **Hotkey-only wheel** on, holding Alt alone opens the wheel under the mouse.
+- **Mouse button:** set **Ping mouse button** to Middle, Back or Forward to open the wheel by holding that button over a tile, with no hotkey. Release on an option to send it, or click quickly for the quick ping. Middle stops rotating the camera while this is on; the side buttons do nothing else in game.
+- **What everyone sees:** as in League, a ring closes in on the tile and sends one ripple out, and the icon drops onto the tile with a small bounce. The tile is only lightly tinted, and pings last 3 seconds (setting: Ping duration). There is also a minimap blip, a chat line (not for the plain Ping) and a sound. Each can be turned off under Pings: Alerts.
+- **Sounds:** short chimes made to sound like League's: a bright rising ding for Ping, a sharp falling pair for Danger, a rising "huh?" for Question, and low, mid and high chimes for the three prayers. They are generated by Partybase, not copied from League. With **Custom ping sounds** on, Partybase makes the folder `.runelite/plugin-data/partybase/sounds` and plays `ping.wav`, `danger.wav`, `question.wav`, `pray_melee.wav`, `pray_magic.wav` or `pray_ranged.wav` from it when the file is there (WAV, up to 2 MB). Partybase ships no sound files; you bring your own.
+- **RuneLite's own pings:** with **Replace RuneLite's pings** (on by default), Partybase turns off the pings of RuneLite's Party plugin (the coloured tile flash and its sound) while it runs, and shows any that still arrive as the plain Ping. Turning the setting off, or stopping Partybase, puts RuneLite's setting back.
 - **Servers:** pings go through Partybase's party connection, so they work on RuneLite's party server and on a custom server. Question is a Partybase addition; party members on the original Better Pings skip it. The optional "vanilla fallback" also sends RuneLite's own tile ping, on RuneLite's party only.
 - **Instances:** a ping marks the exact tile, so it lines up for party members in the same instance. With **Ping across instances** (on by default, from Instance Party Pings) it also lines up in another copy of the same instance, such as two players in their own Colosseum or Inferno: each ping carries its tile in the instance template, and the receiver draws it on that tile in their copy. Members on an older Partybase get the sender's own tile, as before.
-
-## Party heartbeat
-
-From Party Heartbeat: an icon over a party member who disconnected, plus an optional sound and RuneLite notification.
-
-- **How it works:** each member sends a heartbeat every game tick. One who goes quiet for **Ticks before alert** (4) while still listed as logged in has lost their connection. The icon stays for **Alert for (ticks)** (15). Logging out or hopping sends a goodbye first, so that is not a disconnect.
-- **Who sends:** **Send heartbeat** is On, Hardcore only (hardcore and hardcore group ironmen) or Off. Only members who send are watched.
-- **On a relay server** every Partybase message shows its sender is connected, so the heartbeat is only sent on ticks with no other message.
-- **Alerts** fire once per disconnect, and by default only for members on your screen (setting: Alert for members out of view).
 
 ## Party potions
 
@@ -205,7 +198,7 @@ From Who's Gonna Poop: whose turn it is to take Kephri's dung attack.
 - **Leader:** the member who joined the party first leads. If the leader leaves, the earliest remaining member takes over.
 - **Handing over:** the leader can right-click another member's banner in Party info and choose **Make party leader**. This only works for members who run Partybase.
 - **Marking:** the leader shift right-clicks a monster and chooses **Mark target**. Clicking it uses the next free icon. Its submenu picks one of eight: Star, Circle, Diamond, Triangle, Moon, Square, Cross or Skull. You can mark several monsters at once. Solo players can mark targets too.
-- **What a mark does:** each marked monster gets an outline in its icon colour and the icon above its head. Every member's Partybase treats it as a boss, so the boss meter follows it. When all marked monsters are dead, the fight ends and the leader sends the boss report.
+- **What a mark does:** each marked monster gets an outline in its icon colour and the icon above its head. Every member's Partybase treats it as a boss, so the boss meter follows it. When all marked monsters are dead, the fight ends.
 - **Per-target meters:** every monster the party hits gets a meter in Target DPS, marked or not; marked ones show their icon there.
 - **Changing marks:** shift right-click a marked monster to change its icon or choose **Unmark target**. The DPS tab has a remove button per mark and a Clear all button, and the **x** on a Targets card unmarks it too.
 - **When marks go away:** a mark is removed when its monster dies. Its card and DPS meter stay for **Dead marks last** (DPS: party, 5 minutes by default, 0 to remove them at once), then go too. The leader can also remove a mark. Walking out of a monster's range keeps its mark: the outline and icon come back when it is in view again, and it can still be unmarked. If the game reuses that monster's slot for a different monster, the mark is dropped. All marks are cleared when you leave or switch parties. Members who join later receive the current marks from the leader.
@@ -217,7 +210,7 @@ Partybase estimates the current Defence of supported bosses and NPCs.
 - **Specs tracked:** Dragon warhammer, Elder maul, Bandos godsword, Arclight, Darklight, Emberlight, Barrelchest anchor, Bone dagger, Dorgeshuun crossbow, Accursed sceptre, Tonalztics of Ralos, Seercull and Eye of Ayak.
 - **Other effects:** Vulnerability (including the Tome of Water bonus), and Shadow Barrage with the Shadow ancient sceptre.
 - **Where it shows:**
-  - a readout on the NPC (you choose position, format, font and colours)
+  - a readout on the NPC (you choose format, font and colours). Move it under **Defence: position**: **Position on NPC** puts it above the HP bar (default), right of the HP bar, at the centre of the NPC or at its feet, and **Horizontal offset** and **Vertical offset** shift it from there in pixels
   - a Defence info box, with spec history on hover
   - a Magic defence readout and info box
   - info boxes for weapon specs, Vulnerability, Shadow Barrage and the Red Keris timer in Tombs of Amascut
@@ -245,11 +238,10 @@ All settings are in the Partybase config panel, in these sections:
 | --- | --- |
 | Party server | Server URL and key for a custom relay server; empty uses RuneLite's party server |
 | Party info | Sidebar icon, party controls, passphrase, expanding members, virtual levels, worlds, the not-in-a-party reminder |
-| DPS: party | Sharing, counting others, raid party and own party, auto boss report, how long dead marks last, leave on logout, chat colour |
+| DPS: party | Sharing, counting others, raid party and own party, how long dead marks last, leave on logout, chat colour |
 | DPS: overlay | Show overlay, compact mode, max bars, width, hide when empty, your bar colour, overall meter, boss meter, Max hit column |
 | Metronome, Metronome: ... | Show metronome, sync with party leader, only in a party, take over Visual Metronome, keep in sync with Visual Metronome, and Visual Metronome's display, colour, cycle and hotkey settings |
 | Pings, Pings: Alerts, Pings: Compatibility | Ping hotkey, hotkey-only wheel, quick ping, duration, sounds and volume, chat lines, minimap blips, alert cooldown, vanilla fallback |
-| Party heartbeat | Who sends a heartbeat, ticks before an alert and how long it shows, icon and size, notification, sound and volume |
 | Party potions | Highlight my, party and unknown potions, highlight style, outline width, pickup message |
 | Vengeance | Hide Cast Vengeance Other on ironmen and on members who already have Vengeance |
 | CoX: Ice Demon kindling | Track kindling, counts above braziers and heads, party panel, colours and font size |
@@ -272,13 +264,12 @@ All party data goes through a party server: RuneLite's, or your own relay server
 | `PartybasePartyTiles` | The leader's party tiles: set, put, remove or clear |
 | `PartybaseMetronomeSync` | The leader's metronome: on each cycle start, setting change or reset, and every 10 ticks |
 | `PartybasePing` | A ping: its type, its tile and, in instances, its instance template tile |
-| `PartybaseHeartbeat` | Still connected, once a tick (on a relay only on otherwise quiet ticks), or goodbye on logout and hops |
 | `PartybasePotionDrop` | A raid potion you dropped: item, tile and owner |
 | `PartybasePotionPickup` | A tracked raid potion was picked up, and by whom |
 | `PartybaseKindlingBraziers` | Your running kindling total in each Ice Demon brazier |
 | `PartybaseKindlingInventory` | How much kindling you carry |
 | `SpecialCounterUpdate` | Defence-draining specs, in RuneLite's Special Attack Counter format |
-| `PartyChatMessage` | Fight and boss reports, shown as party chat |
+| `PartyChatMessage` | Party chat, passed through on a relay server |
 | `UserSync` | Sent after joining, asking everyone to resend their full state |
 
 On a relay server, each message is wrapped as `{"t":"<type>","d":{...}}`. The server forwards it unchanged.
@@ -287,7 +278,7 @@ RuneLite parties have no leader role. Each client works out the leader from Part
 
 ## Overlapping plugins
 
-When you log in, or turn a plugin on while Partybase runs, Partybase checks for plugins whose feature it already has: Hub Party Panel, GoldenDPS, RuneLite's DPS Counter, Better Party Defence, Party Defence Tracker, Visual Metronome, Better Pings, Instance Party Pings, Party Heartbeat, Party Potion Tracker, VengeGuard, Team Kindling Tracker and Who's Gonna Poop. If one is on, a chat line says so ("Partybase: GoldenDPS is also on. Both add a DPS meter overlay and side panel, so you may see them twice. Turn one off in the plugin list."), once per plugin per session. Turn it off with **Party info > Warn about overlapping plugins**.
+When you log in, or turn a plugin on while Partybase runs, Partybase checks for plugins whose feature it already has: Hub Party Panel, GoldenDPS, RuneLite's DPS Counter, Better Party Defence, Party Defence Tracker, Visual Metronome, Better Pings, Instance Party Pings, Party Potion Tracker, VengeGuard, Team Kindling Tracker and Who's Gonna Poop. If one is on, a chat line says so ("Partybase: GoldenDPS is also on. Both add a DPS meter overlay and side panel, so you may see them twice. Turn one off in the plugin list."), once per plugin per session. Turn it off with **Party info > Warn about overlapping plugins**.
 
 ## Network use
 
@@ -322,7 +313,6 @@ To let friends test without a dev setup, run `tools/make-test-build.ps1 -Version
 - `defence`: the defence tracker (`DefenceModule`), from Better Party Defence. It is the only defence tracking: the Targets tab and the spec planner (`DefencePlanner`) read its numbers and drain rules.
 - `metronome`: the tick metronome (`MetronomeModule`), from Visual Metronome.
 - `pings`: party pings (`PingModule`), from Better Pings.
-- `heartbeat`: disconnect detection (`HeartbeatModule`), from Party Heartbeat.
 - `potions`: raid potion owners and pickups (`PotionModule`), from Party Potion Tracker.
 - `vengeance`: hiding Cast Vengeance Other (`VengeGuardModule`), from VengeGuard.
 - `kindling`: Ice Demon kindling (`KindlingModule`), from Team Kindling Tracker.
@@ -347,6 +337,6 @@ Because Partybase can connect to a server RuneLite doesn't run, its Plugin Hub e
 
 ## Credits and licences
 
-Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955), Better Pings (ocean), Instance Party Pings (willzero123), Party Heartbeat (elkcarc, JaccodR), Party Potion Tracker (DTKBRS), VengeGuard (SirTowliee), Team Kindling Tracker (Zootum), Who's Gonna Poop (ElOsoGroso), Model Popout (sfahey) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
+Partybase is BSD 2-Clause. It includes code from Party Panel (TheStonedTurtle), GoldenDPS (tjeerocka), Better Party Defence (Heisty), Visual Metronome (vincent0955), Better Pings (ocean), Instance Party Pings (willzero123), Party Potion Tracker (DTKBRS), VengeGuard (SirTowliee), Team Kindling Tracker (Zootum), Who's Gonna Poop (ElOsoGroso), Model Popout (sfahey) and Tile Packs (TrevorMDev), all under BSD 2-Clause. See `LICENSE`.
 
 Better Party Defence includes code derived from OSParty; see `LICENSE-OSPARTY.txt` and `ATTRIBUTION-better-party-defence.md`. GoldenDPS's boss list comes from RuneLite's DPS Counter plugin. Monster stats (`monsterdata.csv`) come from the Monster Stats plugin (Koitere, BSD 2-Clause), also built from Old School RuneScape Wiki data.

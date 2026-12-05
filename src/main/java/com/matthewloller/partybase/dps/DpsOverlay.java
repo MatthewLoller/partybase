@@ -95,10 +95,6 @@ class DpsOverlay extends Overlay
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Toggle", "Boss only", e -> plugin.setBossOnly(!config.bossOnly()));
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Toggle", "Fight / Session", e -> plugin.setScope(
 			config.overlayScope() == PartybaseConfig.Scope.FIGHT ? PartybaseConfig.Scope.SESSION : PartybaseConfig.Scope.FIGHT));
-		for (ReportKind kind : ReportKind.values())
-		{
-			addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Report to party", kind.label, e -> plugin.reportOverlayToParty(kind));
-		}
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Reset", "Session", e -> plugin.resetSession());
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, OverlayManager.OPTION_CONFIGURE, "Partybase");
 	}

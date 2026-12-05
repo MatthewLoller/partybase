@@ -38,7 +38,9 @@ import java.util.Set;
  * <li>Joining a party: the leader tells you ({@link #announce}).</li>
  * <li>Nobody says who leads (old party): the Partybase member who joined first leads (lowest id on a
  *     tie); every Partybase client works out the same one.</li>
- * <li>The leader leaves: the same rule picks the next one.</li>
+ * <li>The leader leaves: the same rule picks the next one. A member who drops without saying goodbye (a
+ *     reconnect while changing instances, a world hop) keeps their place for {@link #GRACE_MS}.</li>
+ * <li>Two members both think they lead (one came back after the grace): the one who joined first keeps it.</li>
  * <li>The leader can hand over to another Partybase member ({@link #handOver}).</li>
  * </ul>
  */
@@ -46,6 +48,8 @@ public class PartyLeader
 {
 	/** How long to wait for the leader to answer after you joined. */
 	public static final long WAIT_MS = 3000;
+	/** How long a member who dropped without a goodbye keeps their place (and the lead). */
+	public static final long GRACE_MS = 60_000;
 
 	private long local;
 	private long leader;
@@ -53,6 +57,10 @@ public class PartyLeader
 	private final Set<Long> withPlugin = new HashSet<>();
 	/** When each Partybase member joined the party (their own clock), as they told us. */
 	private final Map<Long, Long> joinedAt = new HashMap<>();
+	/** Members who dropped without a goodbye, and when. */
+	private final Map<Long, Long> away = new HashMap<>();
+	/** The members at the last tick, to see who came back. */
+	private final Set<Long> lastMembers = new HashSet<>();
 
 	/** You joined a party (your member id is known). */
 	public void joined(long localId, long now)
@@ -64,6 +72,8 @@ public class PartyLeader
 		withPlugin.add(localId);
 		joinedAt.clear();
 		joinedAt.put(localId, now);
+		away.clear();
+		lastMembers.clear();
 	}
 
 	/** When you joined this party; 0 when in none. */
@@ -126,6 +136,8 @@ public class PartyLeader
 		leader = 0;
 		withPlugin.clear();
 		joinedAt.clear();
+		away.clear();
+		lastMembers.clear();
 	}
 
 	public boolean isJoined()
@@ -149,29 +161,56 @@ public class PartyLeader
 
 	/**
 	 * A Partybase member says who leads (0 = "I don't know yet").
-	 * Taken when we don't know yet, or when the current leader hands it over.
+	 * Taken when we don't know yet, when the current leader hands it over, or when the current leader is away.
+	 * When someone else claims to lead themselves, the one who joined first keeps it, so every client agrees.
 	 */
 	public void announce(long sender, long claimedLeader)
 	{
 		sawPlugin(sender);
+		away.remove(sender);
 		if (claimedLeader == 0)
 		{
 			return;
 		}
-		if (leader == 0 || sender == leader)
+		if (leader == 0 || sender == leader || away.containsKey(leader))
+		{
+			leader = claimedLeader;
+		}
+		else if (claimedLeader == sender && claimedLeader != leader && joinedEarlier(sender, leader))
 		{
 			leader = claimedLeader;
 		}
 	}
 
-	/** A member left. If it was the leader, the next one is picked. */
+	/** {@code a} joined before {@code b}; unknown join times count as last, ties go to the lowest id. */
+	private boolean joinedEarlier(long a, long b)
+	{
+		long ta = joinedAt.getOrDefault(a, Long.MAX_VALUE);
+		long tb = joinedAt.getOrDefault(b, Long.MAX_VALUE);
+		return ta < tb || (ta == tb && a < b);
+	}
+
+	/** A member said goodbye. If it was the leader, the next one is picked. */
 	public void memberLeft(long memberId, Collection<Long> stillThere)
 	{
+		away.remove(memberId);
 		withPlugin.remove(memberId);
 		joinedAt.remove(memberId);
 		if (memberId == leader)
 		{
 			leader = firstJoinedWithPlugin(stillThere);
+		}
+	}
+
+	/**
+	 * A member vanished without a goodbye: usually a reconnect. They keep their join time and the lead for
+	 * {@link #GRACE_MS}; {@link #tick} lets them go after that.
+	 */
+	public void memberDropped(long memberId, long now)
+	{
+		if (memberId != 0 && memberId != local)
+		{
+			away.putIfAbsent(memberId, now);
 		}
 	}
 
@@ -183,12 +222,38 @@ public class PartyLeader
 	 */
 	public boolean tick(long now, Collection<Long> members)
 	{
-		if (local == 0 || leader != 0 || now - joinedMs < WAIT_MS)
+		if (local == 0)
 		{
 			return false;
 		}
-		leader = members.size() <= 1 ? local : firstJoinedWithPlugin(members);
-		return leader != 0;
+		long before = leader;
+		boolean someoneCameBack = false;
+		for (long id : members)
+		{
+			if (!lastMembers.contains(id) && id != local)
+			{
+				someoneCameBack = true;
+			}
+		}
+		lastMembers.clear();
+		lastMembers.addAll(members);
+
+		// dropped members who are listed again are back; past the grace they are gone
+		away.keySet().removeIf(members::contains);
+		Long[] gone = away.entrySet().stream().filter(e -> now - e.getValue() > GRACE_MS).map(Map.Entry::getKey)
+			.toArray(Long[]::new);
+		for (long id : gone)
+		{
+			memberLeft(id, members);
+		}
+
+		if (leader == 0 && now - joinedMs >= WAIT_MS)
+		{
+			leader = members.size() <= 1 ? local : firstJoinedWithPlugin(members);
+		}
+		// the leader says so again when it changed, and when someone (re)joined, so a member back after the grace
+		// learns who leads
+		return leader != 0 && (leader != before || (someoneCameBack && leader == local));
 	}
 
 	/** The Partybase member who joined first; unknown join times count as last, ties go to the lowest id. */

@@ -96,6 +96,61 @@ public class PartyLeaderTest
 	}
 
 	@Test
+	public void leaderWhoReconnectsKeepsTheLead()
+	{
+		PartyLeader l = new PartyLeader();
+		l.joined(50, 1000);
+		l.announce(20, 20);
+		l.sawJoin(20, 100);
+		l.tick(5000, Arrays.asList(20L, 50L));
+		l.memberDropped(20, 6000);
+		assertFalse(l.tick(7000, Collections.singletonList(50L)));
+		assertEquals("still the leader during the grace", 20, l.getLeader());
+		assertFalse(l.tick(8000, Arrays.asList(20L, 50L)));
+		assertEquals(20, l.getLeader());
+		assertEquals("join time kept", 100, l.partyStartMs(Arrays.asList(20L, 50L)));
+	}
+
+	@Test
+	public void leaderGoneAfterTheGraceIsReplaced()
+	{
+		PartyLeader l = new PartyLeader();
+		l.joined(50, 1000);
+		l.announce(20, 20);
+		l.sawJoin(20, 100);
+		l.tick(5000, Arrays.asList(20L, 50L));
+		l.memberDropped(20, 6000);
+		assertTrue(l.tick(6000 + PartyLeader.GRACE_MS + 1, Collections.singletonList(50L)));
+		assertTrue(l.isLeader());
+	}
+
+	@Test
+	public void twoLeadersAgreeOnWhoJoinedFirst()
+	{
+		PartyLeader l = new PartyLeader();
+		l.joined(50, 1000);
+		l.tick(5000, Collections.singletonList(50L));
+		assertTrue(l.isLeader());
+		l.sawJoin(60, 3000);
+		l.announce(60, 60);
+		assertTrue("60 joined later", l.isLeader());
+		l.sawJoin(20, 500);
+		l.announce(20, 20);
+		assertEquals("20 joined first", 20, l.getLeader());
+	}
+
+	@Test
+	public void leaderSaysSoAgainWhenSomeoneComesBack()
+	{
+		PartyLeader l = new PartyLeader();
+		l.joined(50, 1000);
+		l.tick(5000, Collections.singletonList(50L));
+		assertFalse(l.tick(5600, Collections.singletonList(50L)));
+		assertTrue(l.tick(6200, Arrays.asList(30L, 50L)));
+		assertFalse(l.tick(6800, Arrays.asList(30L, 50L)));
+	}
+
+	@Test
 	public void leaderHandsOverToAPartybaseMember()
 	{
 		PartyLeader l = new PartyLeader();

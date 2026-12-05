@@ -30,9 +30,8 @@
 package com.matthewloller.partybase;
 
 import com.matthewloller.partybase.dps.model.MeterMode;
-import com.matthewloller.partybase.heartbeat.HeartbeatIconSize;
-import com.matthewloller.partybase.heartbeat.HeartbeatSend;
 import com.matthewloller.partybase.metronome.FontTypes;
+import com.matthewloller.partybase.pings.PingMouseButton;
 import com.matthewloller.partybase.pings.QuickPing;
 import com.matthewloller.partybase.potions.PotionStyle;
 import java.awt.Color;
@@ -194,18 +193,6 @@ public interface PartybaseConfig extends Config
 		return false;
 	}
 
-	@ConfigItem(
-		keyName = "autoBossReport",
-		name = "Auto boss report",
-		description = "When a boss dies, the party leader sends the boss damage to the party chat by itself",
-		position = 4,
-		section = partySection
-	)
-	default boolean autoBossReport()
-	{
-		return true;
-	}
-
 	@Range(min = 0, max = 120)
 	@Units(Units.MINUTES)
 	@ConfigItem(
@@ -224,7 +211,7 @@ public interface PartybaseConfig extends Config
 		keyName = "ownParty",
 		name = "Own party",
 		description = "When you start a boss fight (or a Barrows run) in no party, put you in a party of your own,"
-			+ " so the automatic boss and Barrows reports also work solo. Leaving a party yourself, or losing it,"
+			+ " so you lead and can mark targets solo. Leaving a party yourself, or losing it,"
 			+ " turns it off until you log out.",
 		position = 5,
 		section = partySection
@@ -665,6 +652,14 @@ public interface PartybaseConfig extends Config
 	@Units(Units.PIXELS)
 	@ConfigItem(keyName = "defenceHpBarYOffset", name = "Vertical offset", description = "Move Defence readouts vertically. Positive values move them up; negative values move them down.", position = 3, section = MAIN_TRACKER)
 	default int defenceHpBarYOffset()
+	{
+		return 0;
+	}
+
+	@Range(min = -300, max = 300)
+	@Units(Units.PIXELS)
+	@ConfigItem(keyName = "defenceHpBarXOffset", name = "Horizontal offset", description = "Move Defence readouts sideways. Positive values move them right; negative values move them left.", position = 3, section = MAIN_TRACKER)
+	default int defenceHpBarXOffset()
 	{
 		return 0;
 	}
@@ -1647,6 +1642,20 @@ public interface PartybaseConfig extends Config
 
 	@ConfigItem(
 		section = pingsSection,
+		keyName = "pingMouseButton",
+		name = "Ping mouse button",
+		description = "Hold this mouse button over a tile to open the ping wheel, no hotkey needed.<br>"
+			+ "Drag onto an option and release to send it; a quick click sends the quick ping.<br>"
+			+ "Middle also rotates the camera, so it stops doing that; the side buttons do nothing in game.",
+		position = 1
+	)
+	default PingMouseButton pingMouseButton()
+	{
+		return PingMouseButton.OFF;
+	}
+
+	@ConfigItem(
+		section = pingsSection,
 		keyName = "hotkeyOnlyWheel",
 		name = "Hotkey-only wheel",
 		description = "Open the wheel by just holding the hotkey - no clicking. Aim by moving the mouse<br>"
@@ -1669,7 +1678,7 @@ public interface PartybaseConfig extends Config
 	)
 	default QuickPing quickPing()
 	{
-		return QuickPing.DANGER;
+		return QuickPing.PING;
 	}
 
 	@Range(min = 2, max = 15)
@@ -1696,7 +1705,7 @@ public interface PartybaseConfig extends Config
 	)
 	default int pingDuration()
 	{
-		return 6;
+		return 3;
 	}
 
 	@ConfigSection(
@@ -1735,10 +1744,24 @@ public interface PartybaseConfig extends Config
 
 	@ConfigItem(
 		section = pingAlertsSection,
+		keyName = "customPingSounds",
+		name = "Custom ping sounds",
+		description = "Play your own sounds: put WAV files in .runelite/plugin-data/partybase/sounds, named after the ping<br>"
+			+ "(ping.wav, danger.wav, question.wav, pray_melee.wav, pray_magic.wav, pray_ranged.wav).<br>"
+			+ "Pings without a file use the built-in sound. The folder is made when you turn this on.",
+		position = 13
+	)
+	default boolean customPingSounds()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		section = pingAlertsSection,
 		keyName = "chatLines",
 		name = "Chat messages",
 		description = "Show a chat line when a ping is sent or received, e.g. 'Zezima: Danger!'.",
-		position = 13
+		position = 14
 	)
 	default boolean chatLines()
 	{
@@ -1751,7 +1774,7 @@ public interface PartybaseConfig extends Config
 		name = "Minimap blips",
 		description = "Show pings on the minimap.<br>"
 			+ "Pings out of minimap range are clamped to its edge to show their direction.",
-		position = 14
+		position = 15
 	)
 	default boolean minimapBlips()
 	{
@@ -1766,7 +1789,7 @@ public interface PartybaseConfig extends Config
 		name = "Alert cooldown",
 		description = "Minimum time between sound/chat alerts from the same party member.<br>"
 			+ "0 alerts on every single ping, League style. Raise it if pings get spammy.",
-		position = 15
+		position = 16
 	)
 	default int alertCooldown()
 	{
@@ -1783,76 +1806,40 @@ public interface PartybaseConfig extends Config
 
 	@ConfigItem(
 		section = pingCompatibilitySection,
+		keyName = "replaceRuneLitePings",
+		name = "Replace RuneLite's pings",
+		description = "Turns off the pings of RuneLite's Party plugin (the tile flash from its ping hotkey, and its<br>"
+			+ "sound) while Partybase runs, and shows pings from members who still send them as Partybase's<br>"
+			+ "plain ping. Turning this off, or stopping Partybase, puts RuneLite's setting back.",
+		position = 20
+	)
+	default boolean replaceRuneLitePings()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "runeLitePingsSaved",
+		name = "",
+		description = "RuneLite's Party pings setting before Partybase replaced it",
+		hidden = true
+	)
+	default String runeLitePingsSaved()
+	{
+		return "";
+	}
+
+	@ConfigItem(
+		section = pingCompatibilitySection,
 		keyName = "vanillaFallback",
 		name = "Vanilla fallback ping",
 		description = "Also send a standard party tile-ping with every wheel ping, so party members<br>"
-			+ "without League Pings still see something. Members who do run League Pings<br>"
-			+ "will see both the wheel ping and the vanilla tile flash.",
+			+ "without Partybase still see something in RuneLite's Party plugin.",
 		position = 21
 	)
 	default boolean vanillaFallback()
 	{
 		return false;
-	}
-
-	@ConfigSection(name = "Party heartbeat", description = "Shows when party members disconnect (from Party Heartbeat)", position = 70, closedByDefault = true)
-	String heartbeatSection = "heartbeat";
-
-	@ConfigItem(keyName = "heartbeatSend", name = "Send heartbeat", description = "Who sends a heartbeat each tick so the party can tell when you disconnect. Hardcore only: just hardcore (group) ironmen", position = 1, section = heartbeatSection)
-	default HeartbeatSend heartbeatSend()
-	{
-		return HeartbeatSend.ON;
-	}
-
-	@Range(min = 2, max = 50)
-	@ConfigItem(keyName = "heartbeatTicks", name = "Ticks before alert", description = "Game ticks without a heartbeat before a member counts as disconnected", position = 2, section = heartbeatSection)
-	default int heartbeatTicks()
-	{
-		return 4;
-	}
-
-	@Range(min = 1, max = 200)
-	@ConfigItem(keyName = "heartbeatTimeout", name = "Alert for (ticks)", description = "How long the disconnect icon stays, in ticks, after which the member counts as gone", position = 3, section = heartbeatSection)
-	default int heartbeatTimeout()
-	{
-		return 15;
-	}
-
-	@ConfigItem(keyName = "heartbeatOverlay", name = "Disconnect icon", description = "An icon over the head of a disconnected party member", position = 4, section = heartbeatSection)
-	default boolean heartbeatOverlay()
-	{
-		return true;
-	}
-
-	@ConfigItem(keyName = "heartbeatIconSize", name = "Icon size", description = "Size of the disconnect icon in pixels", position = 5, section = heartbeatSection)
-	default HeartbeatIconSize heartbeatIconSize()
-	{
-		return HeartbeatIconSize.TWENTY;
-	}
-
-	@ConfigItem(keyName = "heartbeatAllMembers", name = "Alert for members out of view", description = "Also alert for party members you can't see; off: only ones on your screen", position = 6, section = heartbeatSection)
-	default boolean heartbeatAllMembers()
-	{
-		return false;
-	}
-
-	@ConfigItem(keyName = "heartbeatNotify", name = "RuneLite notification", description = "A RuneLite notification when a member disconnects", position = 7, section = heartbeatSection)
-	default boolean heartbeatNotify()
-	{
-		return false;
-	}
-
-	@ConfigItem(keyName = "heartbeatSound", name = "Sound", description = "A sound when a member disconnects", position = 8, section = heartbeatSection)
-	default boolean heartbeatSound()
-	{
-		return true;
-	}
-
-	@Range(min = 0, max = 100)
-	@ConfigItem(keyName = "heartbeatVolume", name = "Sound volume", description = "Volume of the disconnect sound", position = 9, section = heartbeatSection)
-	default int heartbeatVolume()
-	{
-		return 50;
 	}
 
 	@ConfigSection(name = "Party potions", description = "Raid potions on the ground, coloured by who dropped them (from Party Potion Tracker)", position = 72, closedByDefault = true)

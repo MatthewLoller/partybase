@@ -74,7 +74,6 @@ public class OverlapCheck implements PartybaseModule
 			new Known("com.leaguepings.LeaguePingsPlugin", "Better Pings", "an Alt+click ping wheel"),
 			new Known("com.instancepartypings.InstancePartyPingsPlugin", "Instance Party Pings",
 				"pings shown across instances"),
-			new Known("com.PartyHeartbeat.PartyHeartbeatPlugin", "Party Heartbeat", "disconnect icons and alerts"),
 			new Known("com.PartyPotionTracker.PotionTrackerPlugin", "Party Potion Tracker",
 				"raid potion highlights and pickup messages"),
 			new Known("com.sirtowliee.vengeguard.VengeGuardPlugin", "VengeGuard", "hiding Cast Vengeance Other"),

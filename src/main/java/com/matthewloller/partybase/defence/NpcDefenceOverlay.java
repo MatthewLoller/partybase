@@ -67,6 +67,7 @@ public class NpcDefenceOverlay extends Overlay
 		graphics.setFont(renderer.font());
 		DefenceOverlayPosition position = config.defenceHpBarPosition();
 		int yOffset = config.defenceHpBarYOffset();
+		int xOffset = config.defenceHpBarXOffset();
 		for (DefenceState state : tracker.states())
 		{
 			if (!isDisplayable(state))
@@ -76,14 +77,14 @@ public class NpcDefenceOverlay extends Overlay
 			NPC npc = liveNpc(state.getNpcIndex());
 			if (npc != null)
 			{
-				renderAtNpc(graphics, state, npc, position, yOffset);
+				renderAtNpc(graphics, state, npc, position, xOffset, yOffset);
 			}
 		}
 		return null;
 	}
 
 	private void renderAtNpc(Graphics2D graphics, DefenceState state, NPC npc,
-		DefenceOverlayPosition position, int yOffset)
+		DefenceOverlayPosition position, int xOffset, int yOffset)
 	{
 		// Ocellus P2 uses the model midpoint as its display height.
 		int zOffset;
@@ -100,7 +101,7 @@ public class NpcDefenceOverlay extends Overlay
 		{
 			return;
 		}
-		int centreX = anchor.getX() + position.getXNudge();
+		int centreX = anchor.getX() + position.getXNudge() + xOffset;
 		int baseline = anchor.getY() - yOffset;
 		renderer.renderAt(graphics, state, centreX, baseline);
 	}

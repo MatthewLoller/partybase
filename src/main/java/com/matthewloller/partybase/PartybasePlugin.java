@@ -33,7 +33,6 @@ import com.matthewloller.partybase.data.events.PartyMiscChange;
 import com.matthewloller.partybase.data.events.PartybaseBatchedChange;
 import com.matthewloller.partybase.defence.DefenceModule;
 import com.matthewloller.partybase.dps.DpsModule;
-import com.matthewloller.partybase.heartbeat.HeartbeatModule;
 import com.matthewloller.partybase.kephri.KephriModule;
 import com.matthewloller.partybase.kindling.KindlingModule;
 import com.matthewloller.partybase.metronome.MetronomeModule;
@@ -109,6 +108,20 @@ import net.runelite.client.util.ImageUtil;
 )
 public class PartybasePlugin extends Plugin
 {
+	/** Partybase's own folder, .runelite/plugin-data/partybase; null if it can't be made. */
+	public Filepath dataDirectory()
+	{
+		try
+		{
+			return getPluginDirectory();
+		}
+		catch (IOException e)
+		{
+			log.debug("Partybase: no plugin data folder", e);
+			return null;
+		}
+	}
+
 	private static final BufferedImage ICON = ImageUtil.loadImageResource(PartybasePlugin.class, "icon.png");
 	public static final Set<Integer> RUNEPOUCH_ITEM_IDS = ImmutableSet.of(
 			ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER, ItemID.DIVINE_RUNE_POUCH, ItemID.DIVINE_RUNE_POUCH_TROUVER
@@ -182,9 +195,6 @@ public class PartybasePlugin extends Plugin
 	@Inject
 	private TargetsModule targets;
 
-	@Inject
-	private HeartbeatModule heartbeat;
-
 	/** Raid potions on the ground by owner (ported from Party Potion Tracker). */
 	@Inject
 	private PotionModule potions;
@@ -240,7 +250,7 @@ public class PartybasePlugin extends Plugin
 	{
 		// the party first: the modules register their messages with it
 		partyLink.startUp();
-		modules = Arrays.asList(dps, defence, metronome, tiles, pings, targets, heartbeat, potions, vengeGuard, kindling, kephri, overlapCheck);
+		modules = Arrays.asList(dps, defence, metronome, tiles, pings, targets, potions, vengeGuard, kindling, kephri, overlapCheck);
 		for (PartybaseModule module : modules)
 		{
 			module.startUp(this);

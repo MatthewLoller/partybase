@@ -60,7 +60,9 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatMessageBuilder;
 import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.input.KeyManager;
 import net.runelite.client.input.MouseAdapter;
 import net.runelite.client.input.MouseManager;
@@ -84,12 +86,19 @@ public class PingModule implements PartybaseModule
 	private static final long SEND_COOLDOWN_MS = 150;
 	private static final int MAX_ACTIVE_PINGS = 32;
 	private static final String UNKNOWN_MEMBER_NAME = "<unknown>";
+	private static final String RUNELITE_PARTY_GROUP = "party";
+	private static final String RUNELITE_PINGS_KEY = "pings";
+	/** A RuneLite tile ping this soon after a Partybase ping on the same tile is its vanilla fallback copy. */
+	private static final long FALLBACK_DUPLICATE_MS = 2000;
 
 	@Inject
 	private Client client;
 
 	@Inject
 	private ClientThread clientThread;
+
+	@Inject
+	private ConfigManager configManager;
 
 	@Inject
 	private PartyLink party;
@@ -116,6 +125,7 @@ public class PingModule implements PartybaseModule
 	@Inject
 	private PingSounds pingSounds;
 
+	private PartybasePlugin owner;
 	private PingWheelOverlay wheelOverlay;
 	private PingSceneOverlay sceneOverlay;
 	private PingMinimapOverlay minimapOverlay;
@@ -148,7 +158,8 @@ public class PingModule implements PartybaseModule
 				net.runelite.api.Point mouse = client.getMouseCanvasPosition();
 				if (tile != null && mouse != null && mouse.getX() != -1)
 				{
-					wheelSession = new WheelSession(new Point(mouse.getX(), mouse.getY()), tile.getWorldLocation(), true);
+					wheelSession = new WheelSession(new Point(mouse.getX(), mouse.getY()), tile.getWorldLocation(), true,
+						MouseEvent.NOBUTTON);
 				}
 			}
 		}
@@ -211,7 +222,7 @@ public class PingModule implements PartybaseModule
 					return e;
 				}
 				// a second button while the wheel is open cancels it
-				if (!SwingUtilities.isLeftMouseButton(e))
+				if (e.getButton() != session.button)
 				{
 					wheelSession = null;
 				}
@@ -220,13 +231,15 @@ public class PingModule implements PartybaseModule
 				return e;
 			}
 
-			if (hotkeyDown && !config.hotkeyOnlyWheel()
-				&& SwingUtilities.isLeftMouseButton(e) && client.getGameState() == GameState.LOGGED_IN)
+			PingMouseButton pingButton = config.pingMouseButton();
+			boolean byButton = pingButton != PingMouseButton.OFF && e.getButton() == pingButton.getButton();
+			boolean byHotkey = hotkeyDown && !config.hotkeyOnlyWheel() && SwingUtilities.isLeftMouseButton(e);
+			if ((byButton || byHotkey) && client.getGameState() == GameState.LOGGED_IN)
 			{
 				Tile tile = client.getSelectedSceneTile();
 				if (tile != null)
 				{
-					wheelSession = new WheelSession(e.getPoint(), tile.getWorldLocation(), false);
+					wheelSession = new WheelSession(e.getPoint(), tile.getWorldLocation(), false, e.getButton());
 					consumeNextClick = true;
 					e.consume();
 				}
@@ -265,7 +278,7 @@ public class PingModule implements PartybaseModule
 		public MouseEvent mouseReleased(MouseEvent e)
 		{
 			WheelSession session = wheelSession;
-			if (session != null && !session.keyOnly && SwingUtilities.isLeftMouseButton(e))
+			if (session != null && !session.keyOnly && e.getButton() == session.button)
 			{
 				wheelSession = null;
 
@@ -303,6 +316,14 @@ public class PingModule implements PartybaseModule
 		sceneOverlay = injector.getInstance(PingSceneOverlay.class);
 		minimapOverlay = injector.getInstance(PingMinimapOverlay.class);
 		party.registerMessage(PartybasePing.class);
+		// RuneLite's own tile ping; stays registered for RuneLite's Party plugin when we stop
+		party.registerMessage(TilePing.class);
+		updateRuneLitePings();
+		owner = plugin;
+		if (config.customPingSounds())
+		{
+			pingSounds.makeSoundFolder(plugin.dataDirectory());
+		}
 		overlayManager.add(sceneOverlay);
 		overlayManager.add(minimapOverlay);
 		overlayManager.add(wheelOverlay);
@@ -314,6 +335,8 @@ public class PingModule implements PartybaseModule
 	public void shutDown()
 	{
 		party.unregisterMessage(PartybasePing.class);
+		party.unregisterMessage(TilePing.class);
+		restoreRuneLitePings();
 		overlayManager.remove(sceneOverlay);
 		overlayManager.remove(minimapOverlay);
 		overlayManager.remove(wheelOverlay);
@@ -326,6 +349,95 @@ public class PingModule implements PartybaseModule
 		{
 			lastAlertAt.clear();
 		}
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (!PartybaseConfig.GROUP.equals(event.getGroup()))
+		{
+			return;
+		}
+		if ("replaceRuneLitePings".equals(event.getKey()))
+		{
+			updateRuneLitePings();
+		}
+		else if ("customPingSounds".equals(event.getKey()) && config.customPingSounds())
+		{
+			pingSounds.makeSoundFolder(owner == null ? null : owner.dataDirectory());
+		}
+	}
+
+	/**
+	 * With "Replace RuneLite's pings" on, turn RuneLite's Party plugin pings off, saving what they were; with it off,
+	 * put them back.
+	 */
+	private void updateRuneLitePings()
+	{
+		if (!config.replaceRuneLitePings())
+		{
+			restoreRuneLitePings();
+			return;
+		}
+		if (!config.runeLitePingsSaved().isEmpty())
+		{
+			// already replaced (this session or an earlier one)
+			return;
+		}
+		String was = configManager.getConfiguration(RUNELITE_PARTY_GROUP, RUNELITE_PINGS_KEY);
+		configManager.setConfiguration(PartybaseConfig.GROUP, "runeLitePingsSaved", was == null ? "default" : was);
+		configManager.setConfiguration(RUNELITE_PARTY_GROUP, RUNELITE_PINGS_KEY, false);
+	}
+
+	private void restoreRuneLitePings()
+	{
+		String was = config.runeLitePingsSaved();
+		if (was.isEmpty())
+		{
+			return;
+		}
+		if ("default".equals(was))
+		{
+			configManager.unsetConfiguration(RUNELITE_PARTY_GROUP, RUNELITE_PINGS_KEY);
+		}
+		else
+		{
+			configManager.setConfiguration(RUNELITE_PARTY_GROUP, RUNELITE_PINGS_KEY, was);
+		}
+		configManager.unsetConfiguration(PartybaseConfig.GROUP, "runeLitePingsSaved");
+	}
+
+	/**
+	 * A RuneLite Party plugin ping (from a member who still uses its hotkey, or another Partybase's vanilla fallback):
+	 * shown as the plain ping while Partybase replaces RuneLite's pings. Arrives on the websocket thread.
+	 */
+	@Subscribe
+	public void onTilePing(TilePing ping)
+	{
+		if (!config.replaceRuneLitePings() || ping.getPoint() == null)
+		{
+			return;
+		}
+		PartybaseMember local = party.getLocalMember();
+		if (local != null && ping.getMemberId() == local.getMemberId())
+		{
+			return;
+		}
+		String name = memberName(ping.getMemberId());
+		long now = System.currentTimeMillis();
+		synchronized (activePings)
+		{
+			for (ActivePing p : activePings)
+			{
+				// the vanilla fallback copy of a Partybase ping that just arrived
+				if (p.getPoint().equals(ping.getPoint()) && p.getMemberName().equals(name)
+					&& now - p.getCreatedAt() < FALLBACK_DUPLICATE_MS)
+				{
+					return;
+				}
+			}
+		}
+		addPing(PingType.PING, ping.getPoint(), name, false);
 	}
 
 	@Subscribe
@@ -365,11 +477,7 @@ public class PingModule implements PartybaseModule
 			return;
 		}
 
-		PartybaseMember member = party.getMemberById(ping.getMemberId());
-		String name = member != null && !Strings.isNullOrEmpty(member.getDisplayName())
-			&& !UNKNOWN_MEMBER_NAME.equals(member.getDisplayName())
-			? member.getDisplayName()
-			: "Party member";
+		String name = memberName(ping.getMemberId());
 
 		if (!config.instancePings())
 		{
@@ -380,6 +488,15 @@ public class PingModule implements PartybaseModule
 		// thread may do (reading it here threw, and the exception dropped the RuneLite party connection)
 		clientThread.invokeLater(() -> addPing(ping.getPingType(), localCopy(ping.getTemplate(), ping.getPoint()), name,
 			false));
+	}
+
+	private String memberName(long memberId)
+	{
+		PartybaseMember member = party.getMemberById(memberId);
+		return member != null && !Strings.isNullOrEmpty(member.getDisplayName())
+			&& !UNKNOWN_MEMBER_NAME.equals(member.getDisplayName())
+			? member.getDisplayName()
+			: "Party member";
 	}
 
 	private void sendPing(PingType type, WorldPoint point)
@@ -508,7 +625,8 @@ public class PingModule implements PartybaseModule
 			}
 		}
 
-		if (config.chatLines())
+		// like League, the plain ping posts no chat line
+		if (config.chatLines() && type != PingType.PING)
 		{
 			chatMessageManager.queue(QueuedMessage.builder()
 				.type(ChatMessageType.GAMEMESSAGE)
@@ -523,7 +641,7 @@ public class PingModule implements PartybaseModule
 
 		if (config.playSounds())
 		{
-			pingSounds.play(type, config.soundVolume());
+			pingSounds.play(type, config.soundVolume(), config.customPingSounds());
 		}
 	}
 
@@ -541,7 +659,7 @@ public class PingModule implements PartybaseModule
 			return null;
 		}
 
-		PingType[] types = PingType.values();
+		PingType[] types = PingType.WHEEL;
 		double segment = 360.0 / types.length;
 		double angle = Math.toDegrees(Math.atan2(dy, dx)); // 0 = east, clockwise positive
 		int index = (int) Math.floor((((angle + 90 + segment / 2) % 360) + 360) % 360 / segment);
@@ -553,13 +671,16 @@ public class PingModule implements PartybaseModule
 		final Point center;
 		final WorldPoint target;
 		final boolean keyOnly; // opened by the hotkey alone (vs hotkey+click)
+		/** The mouse button that opened it and sends on release; NOBUTTON when keyOnly. */
+		final int button;
 		private volatile Point drag;
 
-		WheelSession(Point center, WorldPoint target, boolean keyOnly)
+		WheelSession(Point center, WorldPoint target, boolean keyOnly, int button)
 		{
 			this.center = center;
 			this.target = target;
 			this.keyOnly = keyOnly;
+			this.button = button;
 			this.drag = center;
 		}
 

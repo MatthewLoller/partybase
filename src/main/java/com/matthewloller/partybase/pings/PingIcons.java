@@ -43,9 +43,9 @@ import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.SpriteManager;
 
 /**
- * Icons for each ping type: a colored disc carrying the real prayer-book
- * sprite (Protect from Melee/Missiles/Magic) pulled from the game's sprite
- * cache, so nothing is bundled with the plugin. Danger uses a drawn "!", and
+ * Icons for each ping type, drawn in the style of League of Legends pings: the plain ping is a blue disc with a
+ * bright ring and "!", Danger a red warning triangle, Question a yellow "?". The prayers carry the real prayer-book
+ * sprite (Protect from Melee/Missiles/Magic) from the game's sprite cache, so nothing is bundled with the plugin;
  * drawn glyphs stand in until the sprite cache is available.
  */
 @Singleton
@@ -113,12 +113,27 @@ class PingIcons
 		float s = size;
 		Color c = type.getColor();
 
+		if (type == PingType.DANGER)
+		{
+			drawWarning(g, c, s);
+			g.dispose();
+			return img;
+		}
+
 		// disc with a darker rim for contrast against any background
 		g.setColor(darken(c, 0.45f));
 		g.fill(new Ellipse2D.Float(0, 0, s, s));
 		g.setColor(c);
 		float inset = s * 0.08f;
 		g.fill(new Ellipse2D.Float(inset, inset, s - 2 * inset, s - 2 * inset));
+		if (type == PingType.PING)
+		{
+			// League's ping: a pale inner ring around the "!"
+			float ring = s * 0.2f;
+			g.setColor(new Color(255, 255, 255, 150));
+			g.setStroke(new BasicStroke(Math.max(1f, s * 0.06f)));
+			g.draw(new Ellipse2D.Float(ring, ring, s - 2 * ring, s - 2 * ring));
+		}
 
 		if (sprite != null)
 		{
@@ -154,6 +169,9 @@ class PingIcons
 			case QUESTION:
 				drawGlyph(g, "?", s);
 				break;
+			case PING:
+				drawGlyph(g, "!", s * 0.85f, s);
+				break;
 		}
 
 		g.dispose();
@@ -162,11 +180,43 @@ class PingIcons
 
 	private static void drawGlyph(Graphics2D g, String glyph, float s)
 	{
-		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.round(s * 0.68f)));
+		drawGlyph(g, glyph, s, s);
+	}
+
+	/** A glyph sized for {@code glyphSize}, centred in an icon of size {@code s}. */
+	private static void drawGlyph(Graphics2D g, String glyph, float glyphSize, float s)
+	{
+		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.round(glyphSize * 0.68f)));
 		FontMetrics fm = g.getFontMetrics();
 		int x = Math.round((s - fm.stringWidth(glyph)) / 2f);
 		int y = Math.round(s / 2f + (fm.getAscent() - fm.getDescent()) / 2f);
 		g.drawString(glyph, x, y);
+	}
+
+	/** League's danger ping: a red warning triangle with a white "!". */
+	private static void drawWarning(Graphics2D g, Color c, float s)
+	{
+		Path2D outer = triangle(s, 0f);
+		g.setColor(darken(c, 0.45f));
+		g.fill(outer);
+		g.setColor(c);
+		g.fill(triangle(s, s * 0.09f));
+		g.setColor(Color.WHITE);
+		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.round(s * 0.55f)));
+		FontMetrics fm = g.getFontMetrics();
+		int x = Math.round((s - fm.stringWidth("!")) / 2f);
+		g.drawString("!", x, Math.round(s * 0.86f));
+	}
+
+	/** A rounded-off upward triangle filling the icon, shrunk by {@code inset}. */
+	private static Path2D triangle(float s, float inset)
+	{
+		Path2D t = new Path2D.Float();
+		t.moveTo(s / 2f, s * 0.04f + inset * 1.6f);
+		t.lineTo(s - s * 0.02f - inset, s * 0.94f - inset * 0.6f);
+		t.lineTo(s * 0.02f + inset, s * 0.94f - inset * 0.6f);
+		t.closePath();
+		return t;
 	}
 
 	private static void drawSword(Graphics2D g, float s)

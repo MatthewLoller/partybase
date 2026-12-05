@@ -1,6 +1,5 @@
 /*
- * Copyright (c) 2021, elkcarc, JaccodR
- * Copyright (c) 2026, Matthew Loller <matthewloller@gmail.com>
+ * Copyright (c) 2026, Matthew Loller
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -23,21 +22,29 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.matthewloller.partybase.heartbeat;
+package com.matthewloller.partybase.pings;
 
-import lombok.EqualsAndHashCode;
-import lombok.Value;
-import net.runelite.client.party.messages.PartyMemberMessage;
+import java.awt.event.MouseEvent;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
-/**
- * "Still connected", sent once a game tick (ported from Party Heartbeat). On a relay server it is only sent on ticks
- * with no other Partybase message, since every message shows the sender is connected. {@code bye}: the sender is
- * logging out or hopping, so its silence is not a disconnect. The party server identifies messages by class name,
- * which must therefore never change.
- */
-@Value
-@EqualsAndHashCode(callSuper = true)
-public class PartybaseHeartbeat extends PartyMemberMessage
+/** A mouse button that opens the ping wheel on its own, without the hotkey. */
+@Getter
+@RequiredArgsConstructor
+public enum PingMouseButton
 {
-	boolean bye;
+	OFF("Off", MouseEvent.NOBUTTON),
+	MIDDLE("Middle (scroll wheel)", MouseEvent.BUTTON2),
+	BACK("Back (side button)", 4),
+	FORWARD("Forward (side button)", 5);
+
+	private final String label;
+	/** The {@link MouseEvent#getButton()} number; Java numbers the side buttons 4 and 5. */
+	private final int button;
+
+	@Override
+	public String toString()
+	{
+		return label;
+	}
 }

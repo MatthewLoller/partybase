@@ -301,7 +301,7 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 	/** You lead a party of more than one and show a metronome, so the party follows yours. */
 	boolean isLeading()
 	{
-		return config.metronomeEnabled() && dps.youLead() && partyLink.getMembers().size() > 1;
+		return isActive() && dps.youLead() && partyLink.getMembers().size() > 1;
 	}
 
 	@Subscribe
@@ -334,8 +334,8 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 			tickCounter3++;
 		}
 
-		// the leader shares its metronome while it shows one and someone could follow
-		if (config.metronomeEnabled() && dps.youLead() && partyLink.getMembers().size() > 1)
+		// the leader shares its metronome while it runs and someone could follow
+		if (isLeading())
 		{
 			PartybaseMetronomeSync msg = syncMessage();
 			if (shouldSend(msg))
@@ -468,7 +468,7 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 	@Override
 	public void keyPressed(KeyEvent e)
 	{
-		if (!config.metronomeEnabled())
+		if (!isActive())
 		{
 			return;
 		}
@@ -533,10 +533,18 @@ public class MetronomeModule implements PartybaseModule, KeyListener
 	 */
 	private void updateOverlaysShown()
 	{
+		setOverlaysShown(!config.metronomeHidden() && isActive());
+	}
+
+	/**
+	 * The metronome runs: turned on (and with "Only in a party", in a party), or taking over from Visual Metronome in
+	 * a party. Its hotkeys work and a leader shares it while active, even when "Show metronome" is off.
+	 */
+	boolean isActive()
+	{
 		boolean inParty = partyLink.isInParty();
 		boolean on = config.metronomeEnabled() && (!config.metronomePartyOnly() || inParty);
-		boolean takingOver = config.metronomeTakeOver() && inParty;
-		setOverlaysShown(!config.metronomeHidden() && (on || takingOver));
+		return on || (config.metronomeTakeOver() && inParty);
 	}
 
 	/** In a party with "Take over Visual Metronome": stop Visual Metronome; otherwise give it back. */

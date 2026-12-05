@@ -197,6 +197,11 @@ class PartyManager
 				{
 					chat.info("you are the party leader now: shift right-click a monster to mark it as the target.");
 				}
+				else if (leader.isLeader() && m.leader == m.getMemberId())
+				{
+					// they think they lead, but we joined first: tell them, so everyone agrees
+					send(PartybaseDpsPartyMessage.LEADER);
+				}
 				break;
 			}
 			case PartybaseDpsPartyMessage.HERE:
@@ -241,6 +246,12 @@ class PartyManager
 	void onMemberLeft(long memberId)
 	{
 		leader.memberLeft(memberId, memberIds());
+	}
+
+	/** RuneLite or the relay says a member left: often a reconnect, so they keep their place for a while. */
+	void onMemberDropped(long memberId)
+	{
+		leader.memberDropped(memberId, System.currentTimeMillis());
 	}
 
 	/**
@@ -496,7 +507,7 @@ class PartyManager
 			return;
 		}
 		changeParty(RaidParty.OWN_PREFIX + partyLink.generatePassphrase().replace('-', ' '));
-		chat.info("you are in your own party now, so boss reports also work solo (setting: Own party).");
+		chat.info("you are in your own party now (setting: Own party).");
 	}
 
 	private String memberNameOr(long memberId, String fallback)

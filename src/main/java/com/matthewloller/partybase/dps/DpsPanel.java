@@ -214,7 +214,6 @@ class DpsPanel extends JPanel
 		});
 		top.add(bossOnlyBox);
 		top.add(fightButtons());
-		top.add(reportButtons());
 
 		content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
 		content.setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -263,24 +262,6 @@ class DpsPanel extends JPanel
 		{
 			plugin.clearHistory();
 		}
-	}
-
-	/** "Report to party" with a button per report kind. */
-	private JComponent reportButtons()
-	{
-		JPanel row = new JPanel(new BorderLayout(4, 0));
-		row.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		row.add(small("Report:", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.WEST);
-		JPanel buttons = new JPanel(new GridLayout(1, ReportKind.values().length, 4, 0));
-		buttons.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		for (ReportKind kind : ReportKind.values())
-		{
-			String text = kind.label.replace(" damage", "");
-			buttons.add(button(text, "Send the top 5 (" + kind.label.toLowerCase() + ") of the shown fight to your party chat",
-				() -> plugin.reportPanelToParty(kind)));
-		}
-		row.add(buttons, BorderLayout.CENTER);
-		return row;
 	}
 
 	/** Called by the Partybase panel when the DPS tab comes on or goes off screen. */

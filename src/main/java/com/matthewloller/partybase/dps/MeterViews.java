@@ -83,16 +83,6 @@ class MeterViews
 		return new BossMeter(report, dead, !dead && shown.isPaused(now), pb, pace);
 	}
 
-	/** The fight shown in the overlay, for a report of this kind. */
-	Fight overlayFight(ReportKind kind, long now)
-	{
-		if (isSessionOverlay())
-		{
-			return tracker.getSessionTotal(now);
-		}
-		return kind == ReportKind.BOSS ? tracker.getBossDisplayFight() : tracker.getOverall(now);
-	}
-
 	boolean isSessionOverlay()
 	{
 		return config.overlayScope() == PartybaseConfig.Scope.SESSION;

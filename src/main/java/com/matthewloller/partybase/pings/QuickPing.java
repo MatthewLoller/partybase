@@ -35,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum QuickPing
 {
+	PING(PingType.PING),
 	DANGER(PingType.DANGER),
 	PRAY_MELEE(PingType.PRAY_MELEE),
 	PRAY_MAGIC(PingType.PRAY_MAGIC),

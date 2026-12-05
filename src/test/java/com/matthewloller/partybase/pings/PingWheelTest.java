@@ -25,8 +25,11 @@
 package com.matthewloller.partybase.pings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import java.awt.Point;
+import java.util.Arrays;
 import org.junit.Test;
 
 public class PingWheelTest
@@ -44,7 +47,8 @@ public class PingWheelTest
 	@Test
 	public void fiveSlicesClockwiseFromTheTop()
 	{
-		assertEquals(5, PingType.values().length);
+		assertEquals(5, PingType.WHEEL.length);
+		assertFalse("the plain ping is the quick click, not a segment", Arrays.asList(PingType.WHEEL).contains(PingType.PING));
 		assertEquals(PingType.DANGER, at(0));
 		assertEquals(PingType.PRAY_MELEE, at(72));
 		assertEquals(PingType.PRAY_MAGIC, at(144));
@@ -58,5 +62,22 @@ public class PingWheelTest
 	{
 		assertEquals(PingType.QUESTION, QuickPing.QUESTION.getPingType());
 		assertEquals("?", PingType.QUESTION.getChatText());
+	}
+
+	@Test
+	public void iconDropsInWithABounceAndLands()
+	{
+		assertEquals(0, PingSceneOverlay.dropIn(0), 1e-9);
+		assertTrue("overshoots near the end", PingSceneOverlay.dropIn(0.8) > 1);
+		assertEquals(1, PingSceneOverlay.dropIn(1), 1e-9);
+		assertEquals(1, PingSceneOverlay.dropIn(5), 1e-9);
+	}
+
+	@Test
+	public void quickPingDefaultsToThePlainPing()
+	{
+		assertEquals(PingType.PING, QuickPing.PING.getPingType());
+		assertEquals("ping.wav", PingSounds.customFileName(PingType.PING));
+		assertEquals("pray_magic.wav", PingSounds.customFileName(PingType.PRAY_MAGIC));
 	}
 }

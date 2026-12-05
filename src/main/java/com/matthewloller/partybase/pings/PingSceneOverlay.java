@@ -48,16 +48,24 @@ import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
- * Draws active pings in the 3D scene: a colored tile, an expanding burst
- * ring, and a bobbing type icon with the pinger's name. Also prunes expired
- * pings for all overlays.
+ * Draws active pings in the 3D scene the way League of Legends does: a ring closes in on the tile, then sends one
+ * ripple outward, while the icon drops onto the tile with a small bounce. The tile itself is only lightly tinted.
+ * Also prunes expired pings for all overlays.
  */
 class PingSceneOverlay extends Overlay
 {
-	private static final int ICON_SIZE = 24;
+	private static final int ICON_SIZE = 26;
 	private static final int ICON_HEIGHT_OFFSET = 150; // local units above the ground
-	private static final long BURST_MS = 500;
-	private static final long FADE_MS = 500;
+	/** The ring closes in on the tile over this long... */
+	private static final long CLOSE_MS = 220;
+	/** ...then one ripple goes out over this long. */
+	private static final long RIPPLE_MS = 520;
+	/** The icon drops in over this long. */
+	private static final long DROP_MS = 340;
+	private static final int DROP_PX = 34;
+	private static final long FADE_MS = 400;
+	private static final BasicStroke RING = new BasicStroke(2.5f);
+	private static final BasicStroke THIN = new BasicStroke(1.5f);
 
 	private final Client client;
 	private final PingModule plugin;
@@ -121,21 +129,27 @@ class PingSceneOverlay extends Overlay
 		Polygon poly = Perspective.getCanvasTilePoly(client, lp);
 		if (poly != null)
 		{
-			g.setColor(translucent(color, 50));
+			g.setColor(translucent(color, 35));
 			g.fill(poly);
-			g.setColor(translucent(color, 210));
-			g.setStroke(new BasicStroke(2));
-			g.draw(poly);
 
-			if (age < BURST_MS)
+			Rectangle b = poly.getBounds();
+			double cx = b.getCenterX();
+			double cy = b.getCenterY();
+			if (age < CLOSE_MS)
 			{
-				double f = age / (double) BURST_MS;
-				Rectangle b = poly.getBounds();
-				int w = (int) (b.width * (0.4 + f));
-				int h = (int) (b.height * (0.4 + f));
-				g.setColor(translucent(color, (int) (190 * (1 - f))));
-				g.setStroke(new BasicStroke(3));
-				g.draw(new Ellipse2D.Double(b.getCenterX() - w / 2.0, b.getCenterY() - h / 2.0, w, h));
+				// closing in: from wide and faint to the tile edge
+				double f = easeOut(age / (double) CLOSE_MS);
+				ring(g, cx, cy, b, 2.6 - 1.6 * f, translucent(color, (int) (70 + 160 * f)), RING);
+			}
+			else
+			{
+				ring(g, cx, cy, b, 1.0, translucent(color, 170), THIN);
+				long r = age - CLOSE_MS;
+				if (r < RIPPLE_MS)
+				{
+					double f = easeOut(r / (double) RIPPLE_MS);
+					ring(g, cx, cy, b, 1.0 + 1.1 * f, translucent(color, (int) (210 * (1 - f))), RING);
+				}
 			}
 		}
 
@@ -143,9 +157,8 @@ class PingSceneOverlay extends Overlay
 		Point iconLoc = Perspective.getCanvasImageLocation(client, lp, icon, ICON_HEIGHT_OFFSET);
 		if (iconLoc != null)
 		{
-			int bob = (int) Math.round(Math.sin(age / 220.0) * 3);
 			int ix = iconLoc.getX();
-			int iy = iconLoc.getY() + bob;
+			int iy = iconLoc.getY() - (int) Math.round(DROP_PX * (1 - dropIn(age / (double) DROP_MS)));
 			g.drawImage(icon, ix, iy, null);
 
 			g.setFont(FontManager.getRunescapeSmallFont());
@@ -160,6 +173,35 @@ class PingSceneOverlay extends Overlay
 		}
 
 		g.setComposite(oldComposite);
+	}
+
+	/** An ellipse around the tile, {@code scale} times the tile's on-screen size. */
+	private static void ring(Graphics2D g, double cx, double cy, Rectangle tile, double scale, Color color,
+		BasicStroke stroke)
+	{
+		double w = tile.width * scale;
+		double h = tile.height * scale;
+		g.setColor(color);
+		g.setStroke(stroke);
+		g.draw(new Ellipse2D.Double(cx - w / 2, cy - h / 2, w, h));
+	}
+
+	private static double easeOut(double t)
+	{
+		double u = 1 - Math.min(1, Math.max(0, t));
+		return 1 - u * u * u;
+	}
+
+	/** 0 to 1 with a small overshoot near the end, so the icon lands with a bounce; 1 from t = 1 on. */
+	static double dropIn(double t)
+	{
+		if (t >= 1)
+		{
+			return 1;
+		}
+		double x = Math.max(0, t) - 1;
+		double k = 1.9;
+		return 1 + (k + 1) * x * x * x + k * x * x;
 	}
 
 	private static Color translucent(Color c, int alpha)

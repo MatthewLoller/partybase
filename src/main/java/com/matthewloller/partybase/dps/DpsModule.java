@@ -37,10 +37,8 @@ import com.matthewloller.partybase.dps.model.GameTimes;
 import com.matthewloller.partybase.dps.model.HealType;
 import com.matthewloller.partybase.dps.model.HealthWatcher;
 import com.matthewloller.partybase.dps.model.HistoryStore;
-import com.matthewloller.partybase.dps.model.KillCounts;
 import com.matthewloller.partybase.dps.model.MeterMode;
 import com.matthewloller.partybase.dps.model.PlayerKind;
-import com.matthewloller.partybase.dps.model.RaidPoints;
 import com.matthewloller.partybase.dps.model.TargetMatcher;
 import com.matthewloller.partybase.dps.model.TargetMeters;
 import com.matthewloller.partybase.dps.model.TargetStats;
@@ -159,15 +157,12 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	private final Bosses bosses = new Bosses();
 	private final TargetMatcher matcher = new TargetMatcher();
 	/** Kept over plugin restarts, like the game chat it is read from. */
-	private final KillCounts killCounts = new KillCounts();
-	private final RaidPoints raidPoints = new RaidPoints();
 
 	// made in startUp, when the injected fields are set
 	private FightStorage storage;
 	private PartyUpdates partyUpdates;
 	private CombatEvents combat;
 	private RaidFights raids;
-	private PartyReports reports;
 	private MeterViews views;
 
 	/** Makes the overlays in startUp: they need this module, so they can't be injected into it. */
@@ -224,7 +219,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		combat = new CombatEvents(client, partyLink, config, tracker, bosses, matcher, healing, barrows, party,
 			partyUpdates, marked);
 		raids = new RaidFights(client, chat, tracker);
-		reports = new PartyReports(config, partyLink, party, chat, storage, killCounts, raidPoints);
 		views = new MeterViews(config, tracker, storage, new BossHealth(client), barrows, party);
 	}
 
@@ -239,7 +233,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 			tracker.clearHistory();
 			overlayCache = null;
 			bossCache = null;
-			reports.clear();
 			healing.reset();
 			partyUpdates.clear();
 			marked.clear();
@@ -379,9 +372,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		boolean wasMarked = mark != null;
 		if (wasMarked && npc.isDead())
 		{
-			boolean last = marked.isEmpty();
-			chat.info(mark.name + " (" + mark.icon.getLabel().toLowerCase() + ") is dead."
-				+ (last && party.isLeader() && config.autoBossReport() ? " The boss report goes to the party." : ""));
+			chat.info(mark.name + " (" + mark.icon.getLabel().toLowerCase() + ") is dead.");
 		}
 		if (npc.isDead())
 		{
@@ -407,8 +398,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		if (e.getType() == ChatMessageType.GAMEMESSAGE)
 		{
 			long now = System.currentTimeMillis();
-			killCounts.message(now, e.getMessage());
-			raidPoints.message(now, e.getMessage());
 			raids.gameMessage(now, e.getMessage());
 			barrows.gameMessage(now, e.getMessage(), tracker);
 			takeGameTime(now, e.getMessage());
@@ -442,7 +431,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		tracker.tick(now);
 		barrows.tick(now, tick);
 		partyUpdates.send();
-		reports.sendDue(tick);
 		storage.tick(now);
 		raids.tick(now);
 		party.tick(now, raids.isInsideRaid());
@@ -527,7 +515,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	public void fightEnded(Fight fight)
 	{
 		storage.fightEnded(fight);
-		reports.fightEnded(fight, client.getTickCount());
 	}
 
 	/** A marked NPC that walked out of range keeps its mark; drop it if its index now belongs to another monster. */
@@ -619,7 +606,7 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 	@Subscribe
 	public void onPartybaseUserPart(PartybaseUserPart e)
 	{
-		clientThread.invokeLater(() -> party.onMemberLeft(e.getMemberId()));
+		clientThread.invokeLater(() -> party.onMemberDropped(e.getMemberId()));
 	}
 
 	// ---- overlay and panel ----
@@ -885,28 +872,6 @@ public class DpsModule implements PartybaseModule, FightTracker.Listener
 		{
 			party.makeLeader(memberId);
 			updatePanel();
-		});
-	}
-
-	/** Reports what the overlay shows: the fight (or session), or the boss of the boss meter. */
-	void reportOverlayToParty(ReportKind kind)
-	{
-		clientThread.invoke(() ->
-		{
-			long now = System.currentTimeMillis();
-			reports.sendByHand(views.overlayFight(kind, now), kind, views.isSessionOverlay(), now);
-		});
-	}
-
-	/** Reports the fight picked in the panel. */
-	void reportPanelToParty(ReportKind kind)
-	{
-		DpsPanel p = panel;
-		String selected = p == null ? null : p.getSelectedId();
-		clientThread.invoke(() ->
-		{
-			long now = System.currentTimeMillis();
-			reports.sendByHand(views.panelFight(selected, now), kind, DpsPanel.SESSION_CHOICE.equals(selected), now);
 		});
 	}
 
