@@ -56,6 +56,7 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.FocusChanged;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatMessageBuilder;
 import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
@@ -86,6 +87,9 @@ public class PingModule implements PartybaseModule
 
 	@Inject
 	private Client client;
+
+	@Inject
+	private ClientThread clientThread;
 
 	@Inject
 	private PartyLink party;
@@ -367,8 +371,15 @@ public class PingModule implements PartybaseModule
 			? member.getDisplayName()
 			: "Party member";
 
-		WorldPoint point = config.instancePings() ? localCopy(ping.getTemplate(), ping.getPoint()) : ping.getPoint();
-		addPing(ping.getPingType(), point, name, false);
+		if (!config.instancePings())
+		{
+			addPing(ping.getPingType(), ping.getPoint(), name, false);
+			return;
+		}
+		// arrives on the websocket thread; finding our copy of the instance reads the scene, which only the client
+		// thread may do (reading it here threw, and the exception dropped the RuneLite party connection)
+		clientThread.invokeLater(() -> addPing(ping.getPingType(), localCopy(ping.getTemplate(), ping.getPoint()), name,
+			false));
 	}
 
 	private void sendPing(PingType type, WorldPoint point)

@@ -324,7 +324,16 @@ public class PartyLink
 	{
 		if (!isRelay())
 		{
-			partyService.send(message);
+			try
+			{
+				partyService.send(message);
+			}
+			catch (IllegalStateException e)
+			{
+				// RuneLite's party socket is reconnecting; this message is lost, the next one goes through
+				log.debug("Partybase send dropped while RuneLite's party reconnects: {}", e.getMessage());
+				return;
+			}
 			lastSentByType.put(message.getClass(), System.currentTimeMillis());
 			return;
 		}

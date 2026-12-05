@@ -250,8 +250,16 @@ public class PotionModule implements PartybaseModule
 		}
 		for (Tile[][] plane : wv.getScene().getTiles())
 		{
+			if (plane == null)
+			{
+				continue;
+			}
 			for (Tile[] row : plane)
 			{
+				if (row == null)
+				{
+					continue;
+				}
 				for (Tile tile : row)
 				{
 					if (tile == null || tile.getGroundItems() == null)

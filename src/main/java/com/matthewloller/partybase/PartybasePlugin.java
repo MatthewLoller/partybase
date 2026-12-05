@@ -779,7 +779,11 @@ public class PartybasePlugin extends Plugin
 			includeAvailableAndUnlockedPrayersInBatchedChange(c);
 		}
 
-		c.setMemberId(partyLink.getLocalMember().getMemberId()); // Add member ID before sending
+		PartybaseMember local = partyLink.getLocalMember();
+		if (local != null)
+		{
+			c.setMemberId(local.getMemberId()); // Add member ID before sending
+		}
 		c.removeDefaults();
 
 		return c;
