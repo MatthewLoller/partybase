@@ -5,6 +5,17 @@ small script; they don't need Git, Gradle or an editor. Everyone testing togethe
 
 ## Your side: make and share a build
 
+**Quick way:** one script does steps 1 to 3 (version, build with tests, zip on your Desktop):
+
+```powershell
+cd C:\Users\Matthew\repos\partybase
+powershell -ExecutionPolicy Bypass -File .\tools\make-test-build.ps1 -Version 0.1.1
+```
+
+Leave out `-Version` to build the version already in `build.gradle`, and add `-OutDir <folder>` to put the zip
+somewhere other than the Desktop. It stops without a zip if a test fails. Then go on with step 4. The steps below do
+the same by hand.
+
 1. **Pick a version** so everyone can tell builds apart. In `build.gradle`, raise `version` (for example
    `0.1.0` to `0.1.1`). The jar's name follows it.
 
