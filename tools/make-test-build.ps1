@@ -1,4 +1,4 @@
-# Makes a test build for friends: one zip with the runnable jar (RuneLite + Partybase) and the launcher script.
+# Makes a test build for friends: one zip with the runnable jar (RuneLite + Partybase) and Start Partybase.bat.
 #
 #   .\tools\make-test-build.ps1                 # build the version in build.gradle
 #   .\tools\make-test-build.ps1 -Version 0.1.1  # set the version first, then build
@@ -69,14 +69,15 @@ try
 	$folder = Join-Path $OutDir "partybase-$v"
 	New-Item -ItemType Directory -Force $folder | Out-Null
 	Get-ChildItem $folder -Filter "partybase-*-all.jar" | Remove-Item
-	Copy-Item $jar, (Join-Path $repo "tools\start-partybase.ps1") $folder
+	Get-ChildItem $folder -Filter "*.ps1" | Remove-Item
+	Copy-Item $jar, (Join-Path $repo "tools\Start Partybase.bat") $folder
 	$zip = Join-Path $OutDir "partybase-$v.zip"
 	Compress-Archive -Path (Join-Path $folder "*") -DestinationPath $zip -Force
 
 	$mb = [math]::Round((Get-Item $zip).Length / 1MB)
 	Write-Host ""
 	Write-Host "Done: $zip ($mb MB)" -ForegroundColor Green
-	Write-Host "Share it with Google Drive or OneDrive, or a GitHub release. Send each friend their server key separately."
+	Write-Host "Share it with Google Drive or OneDrive, or a GitHub release. Friends unzip it and double-click Start Partybase.bat."
 }
 finally
 {

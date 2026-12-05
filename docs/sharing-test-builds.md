@@ -35,7 +35,7 @@ the same by hand.
    $v = "0.1.1"   # the version you set
    $out = "$HOME\Desktop\partybase-$v"
    New-Item -ItemType Directory -Force $out | Out-Null
-   Copy-Item "build\libs\partybase-$v-all.jar", "tools\start-partybase.ps1" $out
+   Copy-Item "build\libs\partybase-$v-all.jar", "tools\Start Partybase.bat" $out
    Compress-Archive -Path "$out\*" -DestinationPath "$HOME\Desktop\partybase-$v.zip" -Force
    ```
 
@@ -60,38 +60,28 @@ the same by hand.
 
 ## Your friends' side: run it
 
-1. **Install Java 11** once, in PowerShell:
+1. **Unzip** the zip anywhere, for example to `Downloads\partybase-0.1.1`.
 
-   ```powershell
-   winget install EclipseAdoptium.Temurin.11.JDK
-   ```
+2. **Double-click `Start Partybase.bat`.** The first time, if Java 11 isn't installed, it asks to install it
+   (Eclipse Temurin, through winget) and then carries on. If Windows shows "Windows protected your PC", choose
+   **More info** then **Run anyway**.
 
-2. **Unzip** the zip anywhere, for example to `Downloads\partybase-0.1.1`.
+   RuneLite opens after about 20 seconds with Partybase in the sidebar (the hippo icon).
 
-3. **Start it:** right-click `start-partybase.ps1` and choose **Run with PowerShell**. If Windows says scripts are
-   disabled, run this instead, in PowerShell from that folder:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\start-partybase.ps1
-   ```
-
-   RuneLite opens after about 20 seconds with Partybase in the sidebar (the hippo icon). Keep the PowerShell window
-   open while playing; closing it closes RuneLite.
-
-4. **Log in:** in the sidebar, click the **Jagex account** button, then **Add Jagex Account**, sign in in the window
+3. **Log in:** in the sidebar, click the **Jagex account** button, then **Add Jagex Account**, sign in in the window
    that opens, pick a character and press **Play Now**. Next time, just pick the character.
 
-5. **Use the party server:** open RuneLite's settings (wrench icon), search **Partybase**, open **Party server** and
+4. **Use the party server:** open RuneLite's settings (wrench icon), search **Partybase**, open **Party server** and
    fill in:
    - **Server URL:** `wss://7wxxfv85h4.execute-api.us-west-1.amazonaws.com/prod`
    - **Server key:** the key you were sent.
 
-6. **Join the party** in Partybase's Party info tab with the passphrase you were given.
+5. **Join the party** in Partybase's Party info tab with the passphrase you were given.
 
 ### Good to know
 
 - **Your settings:** the test build uses your normal RuneLite settings, so your other plugins load in it too. If
   Partybase warns that a plugin like GoldenDPS or Visual Metronome is also on, turn that one off while testing.
-- **Updating:** download the new zip, unzip it to a new folder, and run its `start-partybase.ps1`. Delete the old
+- **Updating:** download the new zip, unzip it to a new folder, and double-click its `Start Partybase.bat`. Delete the old
   folder.
 - **Only run builds from someone you trust:** a build is a whole RuneLite client.

@@ -297,7 +297,7 @@ gradlew run     # RuneLite in developer mode with Partybase loaded
 gradlew build   # compile, checkstyle and tests
 ```
 
-To let friends test without a dev setup, run `tools/make-test-build.ps1 -Version <x.y.z>` (tests, the runnable jar and a zip with `tools/start-partybase.ps1`, on your Desktop); see [docs/sharing-test-builds.md](docs/sharing-test-builds.md).
+To let friends test without a dev setup, run `tools/make-test-build.ps1 -Version <x.y.z>` (tests, the runnable jar and a zip with `tools/Start Partybase.bat`, which friends double-click, on your Desktop); see [docs/sharing-test-builds.md](docs/sharing-test-builds.md).
 
 `PartyLinkRelayLiveTest` runs two real party clients against a relay server. It is skipped unless `PARTYBASE_SERVER_URL` (and `PARTYBASE_SERVER_KEY` for a server with keys) are set.
 
