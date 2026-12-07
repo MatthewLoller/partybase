@@ -233,7 +233,6 @@ public class PlayerPanel extends JPanel
 		return new ImageIcon(ImageUtil.resizeImage(image, IMAGE_SIZE.width, IMAGE_SIZE.height));
 	}
 
-	// TODO add smarter ways to update data
 	public void updatePlayerData(PartyPlayer newPlayer, boolean hasBreakingBannerChange)
 	{
 		player = newPlayer;

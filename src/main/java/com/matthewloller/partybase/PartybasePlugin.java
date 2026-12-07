@@ -538,7 +538,8 @@ public class PartybasePlugin extends Plugin
 		}
 		else
 		{
-			// TODO: Find a better way to do this that isn't every game tick since we no longer track enabled prayers
+			// Polled every messageFreq ticks: the game script that decides availability reads level, quest and area
+			// state we can't reliably watch for, so polling keeps it correct. It's about 32 cheap script calls.
 			final Collection<Prayer> available = new ArrayList<>();
 			final Collection<Prayer> unlocked = new ArrayList<>();
 			boolean change = false;
